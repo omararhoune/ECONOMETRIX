@@ -1,0 +1,1474 @@
+/* style.css */
+/* Global Styles */
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+*, *::before, *::after {
+  box-sizing: border-box; /* Crucial for consistent sizing */
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #1a1a2e; /* Dark background for the entire page */
+    color: #e0e0e0; /* Light text color */
+}
+
+.dashboard-container {
+    display: grid;
+    grid-template-columns: 250px 1fr; /* Sidebar width and main content takes remaining space */
+    grid-template-rows: 1fr auto; /* Main content takes most space, footer is auto height */
+    height: 100vh; /* Full viewport height */
+    overflow: hidden; /* Hide overflow for the main layout */
+    width: 100vw; /* Ensure it spans the full viewport width */
+}
+
+/* Sidebar Styling */
+.sidebar {
+    background-color: #16213e; /* Slightly darker than body for distinction */
+    padding: 20px 0;
+    border-right: 1px solid #0f3460;
+    display: flex;
+    flex-direction: column;
+    grid-row: 1 / 3; /* Sidebar spans both main content and footer rows */
+
+}
+
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    padding: 0 20px 20px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #0f3460;
+}
+
+.sidebar-header .logo-icon {
+    font-size: 24px;
+    color: #4CAF50; /* Green accent color */
+    margin-right: 10px;
+}
+
+.sidebar-header .logo-text {
+    font-size: 1.2em;
+    font-weight: bold;
+    color: #e0e0e0;
+}
+
+.sidebar-nav ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sidebar-nav li {
+    margin-bottom: 5px; /* Added spacing between nav items */
+}
+
+.sidebar-nav a {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    color: #c0c0c0;
+    text-decoration: none;
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.sidebar-nav a i {
+    margin-right: 10px;
+    font-size: 18px;
+}
+
+.sidebar-nav a:hover,
+.sidebar-nav li.active a {
+    background-color: #0f3460; /* Darker blue on hover/active */
+    color: #4CAF50; /* Green accent for active/hover text */
+}
+
+.project-management {
+    margin-top: auto; /* Pushes this section to the bottom */
+    padding: 20px;
+    border-top: 1px solid #0f3460;
+}
+
+.project-management h3 {
+    font-size: 1em;
+    color: #c0c0c0;
+    margin-bottom: 15px;
+}
+
+.new-project-button {
+    background-color: #4CAF50; /* Green button */
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: background-color 0.3s ease;
+}
+
+.new-project-button i {
+    margin-right: 8px;
+}
+
+.new-project-button:hover {
+    background-color: #45a049;
+}
+
+
+/* Main Content Styling */
+.main-content {
+    background-color: #1a1a2e; /* Same as body background */
+    padding: 20px;
+    display: flex; /* Changed to flex for stacking pages */
+    flex-direction: column; /* Stack pages vertically */
+    gap: 20px; /* Gap between widgets if multiple on a page */
+    overflow-y: auto; /* Allow scrolling for main content */
+    min-width: 0; /* Prevents container from collapsing */
+}
+
+.main-content-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #0f3460;
+    flex-shrink: 0; /* Prevent header from shrinking */
+}
+
+.search-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-bar input {
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 12px 8px 35px; /* Adjust padding for icon */
+    color: #e0e0e0;
+    font-size: 0.9em;
+    width: 250px;
+}
+
+.search-bar input::placeholder {
+    color: #a0a0a0;
+}
+
+.search-bar i {
+    position: absolute;
+    left: 12px;
+    color: #a0a0a0;
+}
+
+.header-icons i {
+    font-size: 1.2em;
+    margin-left: 20px;
+    color: #c0c0c0;
+    cursor: pointer;
+    transition: color 0.3s ease;
+}
+
+.header-icons i:hover {
+    color: #4CAF50;
+}
+
+/* Wrapper for dynamically loaded page content */
+.page-content-wrapper {
+    flex-grow: 1; /* Allows content area to take available space */
+    display: flex;
+    flex-direction: column;
+    gap: 20px; /* Gap between widgets loaded on a single page */
+    padding: 0; /* Remove padding if widgets have their own */
+}
+
+/* Widget General Styling */
+.widget {
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* Important for charts */
+    flex-shrink: 0; /* Prevent widgets from shrinking too much */
+}
+
+.widget h2 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 1.1em;
+    color: #e0e0e0;
+    border-bottom: 1px solid #0f3460;
+    padding-bottom: 10px;
+}
+
+/* Data Workbench Widget Specific Styling */
+.data-workbench-widget {
+    min-width: 0;
+}
+
+.data-inputs {
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.file-input-group {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.file-input-group i {
+    margin-right: 10px;
+    color: #4CAF50;
+    font-size: 1.1em;
+}
+
+.browse-btn { /* Old generic browse button style, possibly unused now */
+    background-color: #0f3460;
+    color: #e0e0e0;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.browse-btn:hover {
+    background-color: #16213e;
+}
+
+.sql-import-group .action-btn,
+.api-link-group .action-btn {
+    background-color: #0f3460;
+    color: #e0e0e0;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.sql-import-group .action-btn:hover,
+.api-link-group .action-btn:hover {
+    background-color: #16213e;
+}
+
+/* Data Cleaning Report Widget */
+.data-cleaning-actions-widget {
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    margin-top: 20px;
+}
+.data-cleaning-actions-widget h3 {
+    margin-top: 20px;
+    font-size: 1em;
+    color: #e0e0e0;
+    border-bottom: 1px solid #0f3460;
+    padding-bottom: 8px;
+    margin-bottom: 15px;
+}
+
+
+.data-cleaning-report-content .report-content {
+    flex-grow: 1;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 15px;
+    min-height: 100px;
+    margin-bottom: 15px;
+    overflow-y: auto;
+    font-size: 0.85em;
+    color: #c0c0c0;
+}
+
+.data-cleaning-report-content .cleaning-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.data-cleaning-report-content .cleaning-actions .action-btn {
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    border: none;
+}
+
+.data-cleaning-report-content .cleaning-actions .accept-btn {
+    background-color: #4CAF50;
+    color: white;
+}
+
+.data-cleaning-report-content .cleaning-actions .accept-btn:hover {
+    background-color: #45a049;
+}
+
+.data-cleaning-report-content .cleaning-actions .review-btn {
+    background-color: #FFC107;
+    color: #1a1a2e;
+}
+
+.data-cleaning-report-content .cleaning-actions .review-btn:hover {
+    background-color: #e0b000;
+}
+
+.data-cleaning-report-content .cleaning-actions .skip-btn {
+    background-color: #F44336;
+    color: white;
+}
+
+.data-cleaning-report-content .cleaning-actions .skip-btn:hover {
+    background-color: #d32f2f;
+}
+
+/* Modeling & Forecasting Widget Specific Styling */
+.modeling-forecasting-widget {
+    display: flex;
+    flex-direction: column;
+}
+
+.model-selection-group {
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.model-selection-group label {
+    font-size: 0.9em;
+    color: #c0c0c0;
+    white-space: nowrap;
+}
+
+.model-selection-group select {
+    flex-grow: 1;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+/* Exploration Analysis Widget Specific Styling */
+.exploration-analysis-widget {
+    display: flex;
+    flex-direction: column;
+}
+
+.correlation-map-container {
+    flex-grow: 1;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 1fr;
+    gap: 5px;
+    align-items: end;
+    justify-items: start;
+    position: relative;
+    padding-top: 10px;
+}
+
+.correlation-map-container::before {
+    content: "Correlation";
+    position: absolute;
+    top: 0;
+    left: 45px;
+    font-size: 0.8em;
+    color: #c0c0c0;
+}
+
+
+.correlation-map {
+    grid-column: 2 / 3;
+    grid-row: 1 / 2;
+    background: linear-gradient(to right, #4CAF50, #2196F3, #FFC107, #FF5722, #F44336);
+    height: 100%;
+    width: 100%;
+    border-radius: 5px;
+    position: relative;
+}
+
+.correlation-map::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0) 0%, rgba(0,0,0,0.5) 100%);
+    opacity: 0.3;
+}
+
+
+.correlation-labels-y {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    font-size: 0.75em;
+    color: #a0a0a0;
+    padding-bottom: 5px;
+}
+
+.correlation-labels-y span {
+    text-align: right;
+    padding-right: 5px;
+}
+
+/* Forecast Visualization Widget Specific Styling */
+.forecast-visualization-widget {
+    display: flex;
+    flex-direction: column;
+}
+
+.forecast-visualization-widget .chart-container {
+    flex-grow: 1;
+    position: relative;
+    margin-bottom: 0;
+}
+
+.forecast-visualization-widget canvas {
+    height: 100%;
+    width: 100%;
+}
+
+/* Standalone Summary Statistics Widget Specific Styling */
+.summary-statistics-standalone-widget {
+    width: 100%;
+}
+
+.summary-statistics-standalone-widget table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9em;
+}
+
+.summary-statistics-standalone-widget th,
+.summary-statistics-standalone-widget td {
+    border: 1px solid #0f3460;
+    padding: 8px;
+    text-align: left;
+}
+
+.summary-statistics-standalone-widget th {
+    background-color: #101826;
+    color: #e0e0e0;
+    font-weight: normal;
+}
+
+/* Footer Styling */
+.dashboard-footer {
+    grid-column: 2 / 4;
+    background-color: #16213e;
+    padding: 15px 20px;
+    text-align: center;
+    font-size: 0.8em;
+    color: #a0a0a0;
+    border-top: 1px solid #0f3460;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+.hidden {
+    display: none;
+}
+#summaryStatsTable.hidden {
+    display: none;
+}
+.cleaning-controls-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.cleaning-controls-group label {
+    color: #c0c0c0;
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+.cleaning-controls-group select {
+    flex-grow: 1;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+.apply-cleaning-btn {
+    background-color: #2196F3;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    margin-top: 10px;
+    width: 100%;
+}
+
+.apply-cleaning-btn:hover {
+    background-color: #1976D2;
+}
+
+.data-preview-heading {
+    margin-top: 20px; /* Adjusted from 30px to make consistent with other widget spacing */
+    margin-bottom: 15px;
+    font-size: 1.1em;
+    color: #e0e0e0;
+    border-bottom: 1px solid #0f3460;
+    padding-bottom: 10px;
+}
+
+.data-preview-container {
+    margin-top: 15px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    overflow-x: auto;
+}
+
+#dataPreviewTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    color: #e0e0e0;
+}
+
+#dataPreviewTable th, #dataPreviewTable td {
+    border: 1px solid #0f3460;
+    padding: 8px 12px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#dataPreviewTable th {
+    background-color: #0f3460;
+    font-weight: normal;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+#dataPreviewTable tbody tr:nth-child(even) {
+    background-color: #16213e;
+}
+
+#dataPreviewMessage {
+    padding: 15px;
+    text-align: center;
+    color: #c0c0c0;
+}
+
+/* Summary Statistics Table Styles */
+#summaryStatsTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    color: #e0e0e0;
+    margin-top: 15px;
+}
+
+#summaryStatsTable th, #summaryStatsTable td {
+    border: 1px solid #0f3460;
+    padding: 8px 12px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#summaryStatsTable th {
+    background-color: #0f3460;
+    font-weight: normal;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+#summaryStatsTable tbody tr:nth-child(even) {
+    background-color: #16213e;
+}
+
+#summaryStatsMessage {
+    padding: 15px;
+    text-align: center;
+    color: #c0c0c0;
+}
+
+.refresh-data-btn {
+    background-color: #6c757d;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+.refresh-data-btn:hover {
+    background-color: #5a6268;
+}
+
+.statistics-page-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.correlation-matrix-widget {
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+.correlation-matrix-content {
+    flex-grow: 1;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    overflow-x: auto;
+}
+
+#correlationMatrixMessage {
+    padding: 15px;
+    text-align: center;
+    color: #c0c0c0;
+}
+
+#correlationMatrixTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    color: #e0e0e0;
+}
+
+#correlationMatrixTable th, #correlationMatrixTable td {
+    border: 1px solid #0f3460;
+    padding: 8px 12px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+#correlationMatrixTable th {
+    background-color: #0f3460;
+    font-weight: normal;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+#correlationMatrixTable th:first-child {
+    text-align: left;
+}
+
+#correlationMatrixTable tbody tr:nth-child(even) {
+    background-color: #16213e;
+}
+#customFillValueGroup,
+#winsorizeBoundsGroup,
+#standardizeTargetGroup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+#customFillValueGroup input,
+#winsorizeBoundsGroup input,
+#standardizeTargetGroup input {
+    flex-grow: 1;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+}
+
+#winsorizeBoundsGroup input {
+    width: 50%;
+}
+
+.hidden-file-input {
+    display: none;
+}
+
+.file-name-display {
+    flex-grow: 1;
+    min-width: 0;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    margin-right: 10px;
+}
+
+.browse-file-btn {
+    background-color: #0f3460;
+    color: #e0e0e0;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-right: 10px;
+}
+
+.browse-file-btn:hover {
+    background-color: #16213e;
+}
+
+.custom-code-editor-widget {
+    margin-top: 20px;
+}
+
+.code-editor-area {
+    width: 100%;
+    min-height: 200px;
+    background-color: #0d1117;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    color: #e0e0e0;
+    font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    font-size: 0.9em;
+    padding: 10px;
+    resize: vertical;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.code-controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.code-controls select {
+    flex-grow: 0;
+    width: 120px;
+}
+
+.code-controls button {
+    flex-grow: 1;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+}
+
+.code-controls button:hover {
+    background-color: #45a049;
+}
+
+/* NEW/UPDATED STYLES FOR DATA FILTERING & SELECTION WIDGET */
+.data-filter-selection-widget {
+    margin-top: 20px;
+}
+
+.data-filter-selection-widget h3 {
+    font-size: 1em;
+    color: #e0e0e0;
+    border-bottom: 1px solid #0f3460;
+    padding-bottom: 8px;
+    margin-bottom: 15px;
+}
+
+
+.data-selection-controls-group {
+    margin-bottom: 20px;
+}
+
+.data-selection-controls-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 1em;
+    color: #e0e0e0;
+}
+
+#columnsToSelect {
+    width: 100%;
+    min-height: 120px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    cursor: pointer;
+    -moz-appearance: none; /* For aesthetic uniformity, still allowing actual scrolling */
+    -webkit-appearance: none;
+    appearance: none;
+    overflow-y: auto;
+}
+
+#columnsToSelect option {
+    padding: 5px;
+}
+#columnsToSelect option:checked {
+    background-color: #0f3460;
+    color: #4CAF50;
+}
+
+
+/* Styling for filter condition rows */
+#filterConditionsContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 15px;
+    margin-bottom: 15px;
+}
+
+.filter-condition-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    background-color: #101826;
+    border-radius: 5px;
+    border: 1px solid #0f3460;
+}
+
+.filter-condition-row select,
+.filter-condition-row input[type="text"] {
+    padding: 8px 10px;
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+}
+.filter-condition-row select {
+    /* Standardize dropdown appearance for consistency */
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+
+.filter-column-select {
+    flex: 2;
+    min-width: 120px;
+}
+
+.filter-operator-select {
+    flex: 1;
+    min-width: 100px;
+}
+
+.filter-value-input {
+    flex: 3;
+    min-width: 80px;
+}
+.filter-value-input:disabled { /* Style for disabled value input for "is_null" */
+    background-color: #101826; /* Make it look clearly disabled */
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+.remove-filter-btn {
+    background-color: #F44336;
+    color: white;
+    border: none;
+    padding: 8px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.8em;
+    transition: background-color 0.3s ease;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+}
+.remove-filter-btn:hover {
+    background-color: #d32f2f;
+}
+.remove-filter-btn i {
+    margin: 0;
+}
+
+
+.add-filter-condition-btn {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: background-color 0.3s ease;
+    margin-bottom: 20px;
+    gap: 8px;
+}
+.add-filter-condition-btn:hover {
+    background-color: #45a049;
+}
+
+
+.filter-selection-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: flex-end;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #0f3460;
+}
+
+.filter-selection-actions .action-btn {
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    border: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#applyFilterSelectionBtn {
+    background-color: #2196F3;
+    color: white;
+}
+#applyFilterSelectionBtn:hover {
+    background-color: #1976D2;
+}
+
+#clearFilterSelectionBtn {
+    background-color: #FFC107;
+    color: #1a1a2e;
+}
+#clearFilterSelectionBtn:hover {
+    background-color: #e0b000;
+}
+
+.filter-results-report {
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 10px;
+    min-height: 50px;
+    margin-top: 20px;
+    font-size: 0.85em;
+    color: #c0c0c0;
+    overflow-y: auto;
+}
+
+/* --- NEW STYLES FOR MODELING & FORECASTING PAGE --- */
+/* Consolidated from inline styles and ARIMA additions */
+
+.modeling-forecasting-widget h3 {
+    margin-top: 20px; /* Added from inline style */
+    font-size: 1.05em;
+    color: #e0e0e0;
+    border-bottom: 1px solid #0f3460;
+    padding-bottom: 8px;
+    margin-bottom: 15px;
+}
+
+.modeling-forecasting-widget .input-group {
+    margin-bottom: 15px;
+}
+
+.modeling-forecasting-widget label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.95em;
+    color: #e0e0e0;
+}
+
+.modeling-forecasting-widget select,
+.modeling-forecasting-widget input[type="number"] { /* Added input[type="number"] for ARIMA orders */
+    width: 100%;
+    padding: 8px 10px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+/* Custom dropdown arrow for selects, but not for number inputs */
+.modeling-forecasting-widget select:not([multiple]) {
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+.modeling-forecasting-widget .arima-order-inputs { /* NEW: Style for the div wrapping ARIMA order inputs */
+    display: flex;
+    gap: 10px;
+    width: 100%; /* Ensure it takes full width of its parent */
+}
+
+.modeling-forecasting-widget .arima-order-inputs input[type="number"] {
+    width: 30%; /* Assign 30% width to each input within the flex container */
+    flex-shrink: 0; /* Prevent inputs from shrinking */
+}
+
+
+.modeling-forecasting-widget select[multiple] {
+    background-image: none; /* No arrow for multi-select */
+    padding-right: 10px;
+    min-height: 120px; /* Ensure visibility for multiple options */
+}
+
+.modeling-forecasting-widget select option:checked {
+    background-color: #0f3460;
+    color: #4CAF50;
+}
+
+.modeling-forecasting-widget .action-btn {
+    background-color: #2196F3;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    width: auto; /* Allow button to size naturally */
+}
+
+.modeling-forecasting-widget .action-btn:hover {
+    background-color: #1976D2;
+}
+
+/* Specific margins for elements that had inline styles */
+.modeling-forecasting-widget #runOlsRegressionBtn,
+.modeling-forecasting-widget #runArimaModelBtn {
+    margin-top: 15px;
+}
+.modeling-forecasting-widget #olsResultsArea,
+.modeling-forecasting-widget #arimaResultsArea {
+    margin-top: 30px;
+}
+
+
+.modeling-forecasting-widget table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 0.85em;
+    color: #e0e0e0;
+}
+
+.modeling-forecasting-widget th,
+.modeling-forecasting-widget td {
+    border: 1px solid #0f3460;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.modeling-forecasting-widget th {
+    background-color: #0f3460;
+    font-weight: normal;
+}
+.modeling-forecasting-widget tbody tr:nth-child(even) {
+    background-color: #16213e;
+}
+.modeling-forecasting-widget .no-report {
+    padding: 15px;
+    text-align: center;
+    color: #c0c0c0;
+}
+
+/* style.css */
+/* ... existing styles ... */
+
+.commentary {
+    font-size: 0.85em;
+    color: #a0a0a0; /* Lighter grey for commentary */
+    padding-left: 15px;
+    padding-right: 15px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    background-color: #0f1929; /* Slightly different background for readability */
+    border-left: 3px solid #4CAF50; /* Green accent bar */
+    margin-top: 5px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+}
+.commentary-row td.commentary {
+    border: none; /* Remove individual cell borders for commentary row */
+}
+.commentary ul {
+    margin-top: 5px;
+    margin-bottom: 0;
+    padding-left: 20px;
+    list-style-type: disc;
+}
+.commentary li {
+    margin-bottom: 3px;
+}
+/* Add this to the end of your style.css file */
+
+
+
+
+/* Rule to hide comments when the body has the 'hide-comments' class */
+body.hide-comments .commentary {
+    display: none !important; /* Use !important to override other display styles */
+}
+
+/* Add this to the end of your style.css file */
+
+/* Styles for a toggle switch (for Settings page) */
+.toggle-switch-container {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 15px;
+    padding: 10px 0;
+    border-bottom: 1px solid #0f3460;
+}
+
+.toggle-switch-container label {
+    font-size: 1em;
+    color: #e0e0e0;
+    flex-shrink: 0;
+}
+
+/* The switch - the box around the slider */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+}
+
+/* Hide default HTML checkbox */
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The slider */
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  -webkit-transition: .4s;
+  transition: .4s;
+  border-radius: 24px; /* Makes it round */
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  -webkit-transition: .4s;
+  transition: .4s;
+  border-radius: 50%; /* Makes the circle */
+}
+
+input:checked + .slider {
+  background-color: #4CAF50; /* Green when checked */
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 1px #4CAF50;
+}
+
+input:checked + .slider:before {
+  -webkit-transform: translateX(26px);
+  -ms-transform: translateX(26px);
+  transform: translateX(26px);
+}
+
+/* Rounded sliders */
+.slider.round {
+  border-radius: 24px;
+}
+
+.slider.round:before {
+  border-radius: 50%;
+}
+/* Add this to the end of your style.css file */
+
+.commentary.info {
+    border-left-color: #2196F3; /* This overrides the default green border for info-style commentaries */
+}
+
+
+
+
+.toggle-switch-container {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 15px;
+    padding: 10px 0;
+    border-bottom: 1px solid #0f3460;
+}
+
+.toggle-switch-container label {
+    font-size: 1em;
+    color: #e0e0e0;
+    flex-shrink: 0;
+}
+
+/* The switch - the box around the slider */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+}
+
+/* Hide default HTML checkbox */
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The slider */
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  -webkit-transition: .4s;
+  transition: .4s;
+  border-radius: 24px; /* Makes it round */
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  -webkit-transition: .4s;
+  transition: .4s;
+  border-radius: 50%; /* Makes the circle */
+}
+
+input:checked + .slider {
+  background-color: #4CAF50; /* Green when checked */
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 1px #4CAF50;
+}
+
+input:checked + .slider:before {
+  -webkit-transform: translateX(26px);
+  -ms-transform: translateX(26px);
+  transform: translateX(26px);
+}
+
+/* Rounded sliders */
+.slider.round {
+  border-radius: 24px;
+}
+
+.slider.round:before {
+  border-radius: 50%;
+}
+
+/* Rule to hide comments when the body has the 'hide-comments' class */
+body.hide-comments .commentary {
+    display: none !important; /* Use !important to override other display styles */
+}
+
+/* Style for info-style commentaries (e.g., on settings page) */
+.commentary.info {
+    border-left-color: #2196F3; /* This overrides the default green border for info-style commentaries */
+}
+
+.report-content.mt-20 {
+    margin-top: 20px;
+}
+
+/* New/Updated styles for Unit Root Test widget */
+.unit-root-test-widget .input-group {
+    margin-bottom: 15px;
+}
+
+.unit-root-test-widget label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.95em;
+    color: #e0e0e0;
+}
+
+.unit-root-test-widget select {
+    width: 100%;
+    padding: 8px 10px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+.unit-root-test-widget .action-btn {
+    background-color: #2196F3;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    width: 100%; /* Make button full width */
+    margin-top: 10px; /* Add some space above the button */
+}
+
+.unit-root-test-widget .action-btn:hover {
+    background-color: #1976D2;
+}
+
+.unit-root-test-widget .report-content {
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    padding: 15px;
+    min-height: 100px;
+    margin-top: 20px;
+    overflow-y: auto;
+    font-size: 0.85em;
+    color: #c0c0c0;
+}
+
+.unit-root-test-widget table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 0.85em;
+    color: #e0e0e0;
+}
+
+.unit-root-test-widget th,
+.unit-root-test-widget td {
+    border: 1px solid #0f3460;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.unit-root-test-widget th {
+    background-color: #0f3460;
+    font-weight: normal;
+}
+.unit-root-test-widget tbody tr:nth-child(even) {
+    background-color: #16213e;
+}
+.unit-root-test-widget .no-report {
+    padding: 15px;
+    text-align: center;
+    color: #c0c0c0;
+}

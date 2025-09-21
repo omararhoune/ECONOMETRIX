@@ -1,0 +1,26 @@
+html
+<!-- pages/settings.html -->
+<div class="widget settings-widget">
+  <h2>SETTINGS</h2>
+
+  <div class="toggle-switch-container">
+    <label for="toggleCommentarySwitch">Show Model Commentaries:</label>
+    <label class="switch">
+      <input type="checkbox" id="toggleCommentarySwitch" />
+      <span class="slider round"></span>
+    </label>
+  </div>
+
+  <p class="commentary info">
+    This setting controls the visibility of explanatory commentaries in model
+    results (e.g., OLS Regression, ARIMA, Summary Statistics). Turn it off to
+    see only the raw tables, or on for detailed interpretations.
+  </p>
+
+  <!-- Add more settings here in the future -->
+  <h3>User Preferences</h3>
+  <div class="setting-item">
+    <p>Theme: Dark (Default)</p>
+    <button class="action-btn" disabled>Change Theme (Coming Soon)</button>
+  </div>
+</div>

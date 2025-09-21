@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Econometrix Dashboard</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
+    />
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Removed Favicon Link AGAIN to prevent 404 since the file does not exist -->
+  </head>
+  <body>
+    <div class="dashboard-container">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <i
+            class="fas fa-chart-line logo-icon"
+            role="img"
+            aria-label="Econometrix Logo"
+          ></i>
+          <span class="logo-text">ECONOMETRIX</span>
+        </div>
+        <nav class="sidebar-nav">
+          <ul>
+            <li data-page="data-workbench" class="active">
+              <a href="#" title="Data"><i class="fas fa-database"></i>Data</a>
+            </li>
+            <li data-page="statistics">
+              <a href="#" title="Statistics"
+                ><i class="fas fa-list-alt"></i>Statistics</a
+              >
+            </li>
+            <li data-page="modeling-forecasting">
+              <a href="#" title="Models"
+                ><i class="fas fa-project-diagram"></i>Models</a
+              >
+            </li>
+            <li data-page="time-series">
+              <a href="#" title="Time Series"
+                ><i class="fas fa-chart-area"></i>Time Series</a
+              >
+            </li>
+            <li data-page="forecast-visualization">
+              <a href="#" title="Forecasting"
+                ><i class="fas fa-chart-line"></i>Forecasting</a
+              >
+            </li>
+            <li data-page="financial">
+              <a href="#" title="Financial"
+                ><i class="fas fa-dollar-sign"></i>Financial</a
+              >
+            </li>
+            <li data-page="reports">
+              <a href="#" title="Reports"
+                ><i class="fas fa-file-alt"></i>Reports</a
+              >
+            </li>
+            <li data-page="settings">
+              <a href="#" title="Settings"
+                ><i class="fas fa-cog"></i>Settings</a
+              >
+            </li>
+          </ul>
+        </nav>
+        <div class="project-management">
+          <h3>Project Management</h3>
+          <button class="new-project-button" title="Create a New Project">
+            <i class="fas fa-plus"></i>New Project
+          </button>
+        </div>
+      </aside>
+      <main class="main-content">
+        <div class="main-content-header">
+          <div class="search-bar">
+            <!-- ... existing search bar ... -->
+          </div>
+          <div class="header-icons">
+            <i
+              class="fas fa-bell"
+              title="Notifications"
+              aria-label="Notifications"
+            ></i>
+            <i
+              class="fas fa-user-circle"
+              title="User Profile"
+              aria-label="User Profile"
+            ></i>
+          </div>
+        </div>
+        <!-- Dynamic content will be loaded here -->
+        <div id="dynamicContentArea" class="page-content-wrapper">
+          <div class="welcome-message widget">
+            <h2>Welcome to Econometrix!</h2>
+            <p>Select an option from the sidebar to begin.</p>
+          </div>
+        </div>
+      </main>
+      <footer class="dashboard-footer">
+        <span
+          >Cloud Connected | Secure | Last Save: 18 minutes ago | User: Dr. Anya
+          Sharma</span
+        >
+        <div class="footer-status">
+          <i class="fas fa-cloud" role="img" aria-label="Cloud Status"></i>
+          <span>Secure</span>
+        </div>
+      </footer>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>

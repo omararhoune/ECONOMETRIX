@@ -1,0 +1,107 @@
+<!-- pages/modeling-forecasting.html -->
+
+<div class="widget modeling-forecasting-widget">
+  <h2>MODELING & FORECASTING</h2>
+
+  <div class="model-selection-group">
+    <label for="modelSelect">Models Selection</label>
+    <select id="modelSelect" title="Select a Model">
+      <option value="ols">OLS Regression</option>
+      <option value="arima">ARIMA</option>
+      <!-- Enabled ARIMA -->
+      <option value="garch" disabled>GARCH (Coming Soon)</option>
+      <option value="lstm" disabled>LSTM (Coming Soon)</option>
+    </select>
+  </div>
+
+  <!-- OLS Regression Specific UI -->
+  <div id="olsRegressionUI" class="model-specific-ui">
+    <h3>OLS Regression Parameters</h3>
+    <div class="input-group">
+      <label for="dependentVariableSelect">Dependent Variable (Y):</label>
+      <select id="dependentVariableSelect" title="Select Dependent Variable">
+        <option value="">-- Select Y --</option>
+        <!-- Options populated by JS -->
+      </select>
+    </div>
+    <div class="input-group">
+      <label for="independentVariablesSelect">Independent Variables (X):</label>
+      <select
+        id="independentVariablesSelect"
+        multiple
+        size="5"
+        title="Select Independent Variables (Ctrl+Click to select multiple)"
+      >
+        <!-- Options populated by JS -->
+      </select>
+    </div>
+    <button class="action-btn" id="runOlsRegressionBtn">
+      Run OLS Regression
+    </button>
+
+    <div id="olsResultsArea" class="report-content">
+      <p class="no-report">
+        Results will appear here after running the regression.
+      </p>
+    </div>
+  </div>
+
+  <!-- ARIMA Model Specific UI -->
+  <div id="arimaUI" class="model-specific-ui hidden">
+    <!-- Initially hidden -->
+    <h3>ARIMA Model Parameters</h3>
+    <div class="input-group">
+      <label for="arimaSeriesSelect">Time Series (Y):</label>
+      <select id="arimaSeriesSelect" title="Select Time Series for ARIMA">
+        <option value="">-- Select Series --</option>
+        <!-- Options populated by JS -->
+      </select>
+    </div>
+    <div class="input-group arima-orders-group">
+      <!-- ADDED CLASS: arima-orders-group -->
+      <label>ARIMA Orders (p, d, q):</label>
+      <div class="arima-order-inputs">
+        <!-- ADDED CLASS: arima-order-inputs -->
+        <input
+          type="number"
+          id="arimaP"
+          placeholder="p (AR order)"
+          min="0"
+          value="1"
+          title="Autoregressive (AR) order (p)"
+        />
+        <input
+          type="number"
+          id="arimaD"
+          placeholder="d (Differencing order)"
+          min="0"
+          value="1"
+          title="Integrated (Differencing) order (d)"
+        />
+        <input
+          type="number"
+          id="arimaQ"
+          placeholder="q (MA order)"
+          min="0"
+          value="0"
+          title="Moving Average (MA) order (q)"
+        />
+      </div>
+    </div>
+    <button class="action-btn" id="runArimaModelBtn">Run ARIMA Model</button>
+
+    <div id="arimaResultsArea" class="report-content">
+      <p class="no-report">ARIMA Model results will appear here.</p>
+    </div>
+  </div>
+
+  <!-- Placeholder for other models (initially hidden) -->
+  <div id="garchUI" class="model-specific-ui hidden">
+    <h3>GARCH Model Parameters</h3>
+    <p>GARCH model functionality will be implemented here.</p>
+  </div>
+  <div id="lstmUI" class="model-specific-ui hidden">
+    <h3>LSTM Model Parameters</h3>
+    <p>LSTM model functionality will be implemented here.</p>
+  </div>
+</div>

@@ -1,0 +1,363 @@
+<!-- pages/data-workbench.html -->
+
+<div class="widget data-workbench-widget">
+  <h2>DATA WORKBENCH</h2>
+  <div class="data-inputs">
+    <!-- CSV File Input Group -->
+    <div class="file-input-group">
+      <i class="fas fa-file-csv"></i>
+      <label for="csvFileInput" class="sr-only">Upload CSV File</label>
+      <input
+        type="file"
+        id="csvFileInput"
+        accept=".csv"
+        title="Upload CSV File"
+        class="hidden-file-input"
+      />
+      <input
+        type="text"
+        id="csvFileName"
+        placeholder="No CSV file selected"
+        readonly
+        class="file-name-display"
+      />
+      <button
+        class="browse-file-btn"
+        data-target="csvFileInput"
+        title="Browse for CSV file"
+      >
+        Browse
+      </button>
+      <button class="action-btn" id="importCsvBtn" title="Import CSV File">
+        Import
+      </button>
+    </div>
+    <!-- Excel File Input Group -->
+    <div class="file-input-group">
+      <i class="fas fa-file-excel"></i>
+      <label for="excelFileInput" class="sr-only">Upload Excel File</label>
+      <input
+        type="file"
+        id="excelFileInput"
+        accept=".xls,.xlsx"
+        title="Upload Excel File"
+        class="hidden-file-input"
+      />
+      <input
+        type="text"
+        id="excelFileName"
+        placeholder="No Excel file selected"
+        readonly
+        class="file-name-display"
+      />
+      <button
+        class="browse-file-btn"
+        data-target="excelFileInput"
+        title="Browse for Excel file"
+      >
+        Browse
+      </button>
+      <button class="action-btn" id="importExcelBtn" title="Import Excel File">
+        Import
+      </button>
+    </div>
+    <!-- JSON File Input Group -->
+    <div class="file-input-group">
+      <i class="fas fa-file-code"></i>
+      <!-- Using fa-file-code for JSON -->
+      <label for="jsonFileInput" class="sr-only">Upload JSON File</label>
+      <input
+        type="file"
+        id="jsonFileInput"
+        accept=".json"
+        title="Upload JSON File"
+        class="hidden-file-input"
+      />
+      <input
+        type="text"
+        id="jsonFileName"
+        placeholder="No JSON file selected"
+        readonly
+        class="file-name-display"
+      />
+      <button
+        class="browse-file-btn"
+        data-target="jsonFileInput"
+        title="Browse for JSON file"
+      >
+        Browse
+      </button>
+      <button class="action-btn" id="importJsonBtn" title="Import JSON File">
+        Import
+      </button>
+    </div>
+
+    <div class="file-input-group sql-import-group">
+      <i class="fas fa-database"></i>
+      <input
+        type="text"
+        id="sqlConnectionStr"
+        placeholder="SQL Connection String (e.g., postgresql://user:pass@host:port/db)"
+        title="Enter SQL Connection String"
+      />
+      <button
+        class="action-btn"
+        id="importSqlBtn"
+        title="Import from SQL Database"
+      >
+        Connect
+      </button>
+    </div>
+    <div class="file-input-group api-link-group">
+      <i class="fas fa-link"></i>
+      <input
+        type="text"
+        id="apiUrl"
+        placeholder="API Endpoint URL (e.g., https://api.example.com/data)"
+        title="Enter API Endpoint URL"
+      />
+      <button class="action-btn" id="importApiBtn" title="Import from API">
+        Import
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="widget data-cleaning-actions-widget">
+  <h2>Data Cleaning Actions & Report</h2>
+  <div class="cleaning-controls-group">
+    <label for="cleaningActionSelect">Action:</label>
+    <select id="cleaningActionSelect" title="Select Cleaning Action">
+      <option value="">-- Select an action --</option>
+      <!-- Missing Value Handling -->
+      <optgroup label="Missing Values">
+        <option value="dropna_all">
+          Drop Rows with Any Missing Values (Global)
+        </option>
+        <option value="dropna_col">Drop Rows with Missing in Column</option>
+        <option value="fillna_mean">Fill Missing (Numeric - Mean)</option>
+        <option value="fillna_median">Fill Missing (Numeric - Median)</option>
+        <option value="fillna_mode">
+          Fill Missing (Categorical/Text - Mode)
+        </option>
+        <option value="fillna_ffill">
+          Fill Missing (Time Series - Forward Fill)
+        </option>
+        <option value="fillna_bfill">
+          Fill Missing (Time Series - Backward Fill)
+        </option>
+        <option value="fillna_custom">Fill Missing (Custom Value)</option>
+      </optgroup>
+      <!-- Duplicate Handling -->
+      <optgroup label="Duplicate Handling">
+        <option value="drop_duplicates_all">
+          Drop All Duplicate Rows (Global)
+        </option>
+        <option value="drop_duplicates_col">
+          Drop Duplicate Rows by Column
+        </option>
+      </optgroup>
+      <!-- Outlier Handling -->
+      <optgroup label="Outlier Handling">
+        <option value="winsorize">Winsorize Outliers (Numeric)</option>
+      </optgroup>
+      <!-- Type Conversion -->
+      <optgroup label="Type Conversion">
+        <option value="set_dtype_numeric">Set Type: Numeric</option>
+        <option value="set_dtype_datetime">Set Type: Datetime</option>
+        <option value="set_dtype_boolean">Set Type: Boolean</option>
+        <option value="set_dtype_categorical">Set Type: Categorical</option>
+      </optgroup>
+      <!-- Text Standardization -->
+      <optgroup label="Text Standardization">
+        <option value="standardize_text_basic">
+          Standardize Text (Trim/Lowercase)
+        </option>
+      </optgroup>
+    </select>
+  </div>
+  <div class="cleaning-controls-group">
+    <label for="cleaningColumnSelect">Column (for specific actions):</label>
+    <select id="cleaningColumnSelect" title="Select Column" disabled>
+      <option value="">-- Select a column --</option>
+    </select>
+  </div>
+  <!-- Conditional Input Fields for advanced actions -->
+  <div class="cleaning-controls-group hidden" id="customFillValueGroup">
+    <label for="customFillValueInput">Custom Fill Value:</label>
+    <input type="text" id="customFillValueInput" placeholder="Enter value" />
+  </div>
+  <div class="cleaning-controls-group hidden" id="winsorizeBoundsGroup">
+    <label>Winsorize Bounds (%):</label>
+    <input
+      type="number"
+      id="winsorizeLowerBound"
+      placeholder="Lower % (e.g., 5)"
+      min="0"
+      max="100"
+    />
+    <input
+      type="number"
+      id="winsorizeUpperBound"
+      placeholder="Upper % (e.g., 95)"
+      min="0"
+      max="100"
+    />
+  </div>
+
+  <button class="action-btn apply-cleaning-btn" id="applyCleaningBtn">
+    Apply Selected Cleaning
+  </button>
+  <button class="action-btn refresh-data-btn" id="refreshDataBtn">
+    <i class="fas fa-sync-alt"></i> Refresh Data & Report
+  </button>
+
+  <div class="data-cleaning-report-content">
+    <!-- Reorganized: report is now content of data-cleaning-actions-widget -->
+    <h3>Cleaning Scan & Suggestions</h3>
+    <div class="report-content" id="dataCleaningReportContent">
+      <p class="no-report">
+        No cleaning report available yet. Upload data to begin.
+      </p>
+    </div>
+    <div class="cleaning-actions">
+      <button class="action-btn accept-btn hidden" id="acceptCleanBtn">
+        Accept Suggestions
+      </button>
+      <button class="action-btn review-btn hidden" id="reviewCleanBtn">
+        Review Manually
+      </button>
+      <button class="action-btn skip-btn hidden" id="skipCleanBtn">
+        Skip & Use Raw
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- New: Data Filtering & Selection Widget -->
+<div class="widget data-filter-selection-widget">
+  <h2>Data Filtering & Selection</h2>
+  <div class="data-selection-controls-group">
+    <label for="columnsToSelect">Columns to Keep:</label>
+    <select
+      id="columnsToSelect"
+      multiple
+      size="5"
+      title="Select columns to keep. If none selected, all columns will be kept."
+      aria-label="Columns to keep in filtered view"
+    >
+      <!-- Options populated by JS -->
+    </select>
+  </div>
+
+  <h3>Row Filters</h3>
+  <div id="filterConditionsContainer">
+    <!-- Default filter condition row - JS will handle cloning/population -->
+    <div class="filter-condition-row" data-filter-id="0">
+      <select class="filter-column-select" title="Select Column for Filter">
+        <option value="">-- Select Column --</option>
+        <!-- Options populated by JS -->
+      </select>
+      <select class="filter-operator-select" title="Select Operator">
+        <option value="=">=</option>
+        <option value="!=">!=</option>
+        <option value=">">></option>
+        <option value="<"><</option>
+        <option value=">=">>=</option>
+        <option value="<="><=</option>
+        <option value="contains">Contains</option>
+        <option value="starts_with">Starts With</option>
+        <option value="ends_with">Ends With</option>
+        <option value="is_null">Is Null</option>
+        <option value="is_not_null">Is Not Null</option>
+      </select>
+      <input
+        type="text"
+        class="filter-value-input"
+        placeholder="Value (optional)"
+        title="Enter filter value"
+      />
+      <button class="remove-filter-btn" title="Remove this filter condition">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  </div>
+  <button
+    class="action-btn add-filter-condition-btn"
+    id="addFilterConditionBtn"
+    title="Add another filter condition"
+  >
+    <i class="fas fa-plus"></i> Add Filter Condition
+  </button>
+  <div class="filter-selection-actions">
+    <button
+      class="action-btn apply-filter-selection-btn"
+      id="applyFilterSelectionBtn"
+      title="Apply filters and column selection"
+    >
+      <i class="fas fa-check"></i> Apply Filters & Selection
+    </button>
+    <button
+      class="action-btn clear-filter-selection-btn"
+      id="clearFilterSelectionBtn"
+      title="Clear all filters and show original data"
+    >
+      <i class="fas fa-eraser"></i> Clear All Filters
+    </button>
+  </div>
+  <div class="filter-results-report" id="filterResultsReport">
+    <p class="no-report">
+      No filters applied yet. Use controls above to filter data.
+    </p>
+  </div>
+</div>
+
+<h2 class="data-preview-heading">Data Preview</h2>
+<div class="data-preview-container widget">
+  <table id="dataPreviewTable">
+    <thead>
+      <tr id="dataPreviewTableHeaders">
+        <!-- Headers will be inserted here by JS -->
+      </tr>
+    </thead>
+    <tbody id="dataPreviewTableBody">
+      <!-- Data rows will be inserted here by JS -->
+    </tbody>
+  </table>
+  <p id="dataPreviewMessage" class="no-report">
+    No data loaded yet or preview unavailable.
+  </p>
+</div>
+
+<div class="widget custom-code-editor-widget">
+  <h2>Custom Code Editor (Python)</h2>
+  <p>
+    **Note:** Directly executing arbitrary user code in a web application poses
+    significant security risks. This feature is a placeholder. A robust
+    implementation would require a secure, sandboxed environment (e.g.,
+    dedicated containers, microservices) to prevent malicious code execution or
+    resource exhaustion.
+    <strong
+      >The custom code editor functionality will become active when `script.js`
+      is updated in a future step to interact with it.</strong
+    >
+  </p>
+  <textarea
+    id="customCodeArea"
+    class="code-editor-area"
+    placeholder="Enter your Python code here for custom data manipulation... The DataFrame is available as 'df'. Example: df['new_col'] = df['old_col'] * 2; print(df.head())"
+  ></textarea>
+  <div class="code-controls">
+    <select id="codeLanguageSelect" title="Select Code Language">
+      <option value="python">Python</option>
+      <option value="r" disabled>R (Coming Soon)</option>
+    </select>
+    <button id="executeCustomCodeBtn" title="Execute Custom Code">
+      Execute Code
+    </button>
+  </div>
+  <div class="code-output-area widget">
+    <h3>Code Output/Results</h3>
+    <pre id="codeOutput"></pre>
+  </div>
+</div>
