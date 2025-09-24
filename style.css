@@ -1472,3 +1472,88 @@ body.hide-comments .commentary {
     text-align: center;
     color: #c0c0c0;
 }
+
+/* Styles for the new Data Export Widget */
+.data-export-widget {
+    margin-top: 20px; /* Spacing from the widget above it */
+}
+
+.data-export-widget h2 {
+    margin-bottom: 15px; /* Spacing below the heading */
+}
+
+.export-controls-group {
+    margin-bottom: 15px; /* Spacing between control groups */
+}
+
+.export-controls-group label {
+    display: block; /* Make label take full width */
+    margin-bottom: 8px; /* Spacing between label and input */
+    font-size: 0.95em;
+    color: #e0e0e0;
+}
+
+.data-export-widget select,
+.data-export-widget input[type="text"] {
+    width: 100%;
+    padding: 8px 10px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    color: #e0e0e0;
+    font-size: 0.9em;
+    /* Custom dropdown arrow for selects */
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.data-export-widget select:not([multiple]) {
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23e0e0e0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13%205.7L146.2%20268.7%2018.8%2075.1a17.6%2017.6%200%200%200-13-5.7%2017.6%2017.6%200%200%200-13%205.7L.4%2090.7a17.6%2017.6%200%200%200%200%2024.7l133%20132.8a17.6%2017.6%200%200%200%2024.7%200l133-132.8a17.6%2017.6%200%200%200%200-24.7l-18.9-19.1a17.6%2017.6%200%200%200-13-5.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 12px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+.data-export-widget .action-btn {
+    background-color: #4CAF50; /* Green color for export button */
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.3s ease;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px; /* Space between icon and text */
+}
+
+.data-export-widget .action-btn:hover {
+    background-color: #45a049; /* Darker green on hover */
+}
+
+#exportMessage {
+    padding: 10px;
+    text-align: center;
+    color: #c0c0c0;
+    font-size: 0.85em;
+    margin-top: 15px;
+    background-color: #101826;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+}
+
+/* Style for the Logout Button */
+#logoutBtn {
+    margin-left: 20px;
+    cursor: pointer;
+}
+
+#logoutBtn:hover {
+    color: #F44336; /* Optional: change color on hover to indicate logout action */
+}

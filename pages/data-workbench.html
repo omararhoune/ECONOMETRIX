@@ -311,6 +311,32 @@
     </p>
   </div>
 </div>
+<!-- NEW: Data Export Widget -->
+<div class="widget data-export-widget">
+  <h2>Data Export</h2>
+  <div class="export-controls-group">
+    <label for="exportFormatSelect">Export Format:</label>
+    <select id="exportFormatSelect" title="Select Export Format">
+      <option value="csv">CSV</option>
+      <option value="excel">Excel</option>
+      <option value="json">JSON</option>
+    </select>
+  </div>
+  <div class="export-controls-group">
+    <label for="exportFileNameInput">File Name (optional):</label>
+    <input
+      type="text"
+      id="exportFileNameInput"
+      placeholder="e.g., my_cleaned_data"
+    />
+  </div>
+  <button class="action-btn" id="exportDataBtn" title="Export Current Data">
+    <i class="fas fa-download"></i> Export Data
+  </button>
+  <p id="exportMessage" class="no-report">
+    Select format and click export to download your data.
+  </p>
+</div>
 
 <h2 class="data-preview-heading">Data Preview</h2>
 <div class="data-preview-container widget">

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Econometrix Login</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
+    />
+    <style>
+      body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background-color: #1a1a2e; /* Dark background */
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        color: #e0e0e0;
+        margin: 0;
+      }
+
+      .auth-container {
+        background-color: #16213e; /* Darker blue */
+        padding: 40px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        width: 400px;
+        text-align: center;
+      }
+
+      .auth-container h2 {
+        color: #4caf50; /* Green accent */
+        margin-bottom: 30px;
+        font-size: 1.8em;
+      }
+
+      .input-group {
+        margin-bottom: 20px;
+        text-align: left;
+      }
+
+      .input-group label {
+        display: block;
+        margin-bottom: 8px;
+        color: #c0c0c0;
+        font-size: 0.9em;
+      }
+
+      .input-group input {
+        width: 100%;
+        padding: 12px 15px;
+        border: 1px solid #0f3460;
+        border-radius: 5px;
+        background-color: #101826;
+        color: #e0e0e0;
+        font-size: 1em;
+      }
+
+      .input-group input::placeholder {
+        color: #a0a0a0;
+      }
+
+      .auth-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        margin-top: 30px;
+      }
+
+      .auth-buttons button {
+        background-color: #2196f3; /* Blue */
+        color: white;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 5px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+      }
+
+      .auth-buttons button:hover {
+        background-color: #1976d2;
+      }
+
+      .auth-buttons .register-btn {
+        background-color: #4caf50; /* Green */
+      }
+      .auth-buttons .register-btn:hover {
+        background-color: #45a049;
+      }
+
+      #authMessage {
+        margin-top: 20px;
+        color: #ffc107; /* Yellow for messages */
+        font-size: 0.9em;
+      }
+
+      .switch-mode-text {
+        margin-top: 25px;
+        font-size: 0.9em;
+        color: #c0c0c0;
+      }
+
+      .switch-mode-text a {
+        color: #2196f3;
+        text-decoration: none;
+        font-weight: bold;
+      }
+
+      .switch-mode-text a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="auth-container">
+      <h2 id="authTitle">Login to Econometrix</h2>
+
+      <div class="input-group">
+        <label for="username">Username:</label>
+        <input type="text" id="username" placeholder="Enter your username" />
+      </div>
+      <div class="input-group">
+        <label for="password">Password:</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter your password"
+        />
+      </div>
+
+      <div class="auth-buttons">
+        <button id="loginBtn">Login</button>
+        <button id="registerBtn" class="register-btn" style="display: none">
+          Register
+        </button>
+      </div>
+
+      <p id="authMessage"></p>
+
+      <p class="switch-mode-text">
+        <span id="switchText">Don't have an account?</span>
+        <a href="#" id="toggleAuthMode">Register Here</a>
+      </p>
+    </div>
+
+    <script>
+      const authTitle = document.getElementById("authTitle");
+      const usernameInput = document.getElementById("username");
+      const passwordInput = document.getElementById("password");
+      const loginBtn = document.getElementById("loginBtn");
+      const registerBtn = document.getElementById("registerBtn");
+      const authMessage = document.getElementById("authMessage");
+      const toggleAuthModeLink = document.getElementById("toggleAuthMode");
+      const switchText = document.getElementById("switchText");
+
+      let isLoginMode = true;
+
+      function updateAuthModeUI() {
+        if (isLoginMode) {
+          authTitle.textContent = "Login to Econometrix";
+          loginBtn.style.display = "block";
+          registerBtn.style.display = "none";
+          switchText.textContent = "Don't have an account?";
+          toggleAuthModeLink.textContent = "Register Here";
+        } else {
+          authTitle.textContent = "Register for Econometrix";
+          loginBtn.style.display = "none";
+          registerBtn.style.display = "block";
+          switchText.textContent = "Already have an account?";
+          toggleAuthModeLink.textContent = "Login Here";
+        }
+        authMessage.textContent = ""; // Clear message when switching mode
+      }
+
+      toggleAuthModeLink.addEventListener("click", function (e) {
+        e.preventDefault();
+        isLoginMode = !isLoginMode;
+        updateAuthModeUI();
+      });
+
+      async function authenticate(endpoint, payload) {
+        try {
+          const response = await fetch(`http://127.0.0.1:8000${endpoint}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          return response;
+        } catch (error) {
+          authMessage.style.color = "#F44336";
+          authMessage.textContent = `Network error: ${error.message}`;
+          return null;
+        }
+      }
+
+      loginBtn.addEventListener("click", async function () {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+
+        if (!username || !password) {
+          authMessage.style.color = "#FFC107";
+          authMessage.textContent = "Please enter both username and password.";
+          return;
+        }
+
+        authMessage.style.color = "#c0c0c0";
+        authMessage.textContent = "Logging in...";
+
+        // For OAuth2PasswordRequestForm, FastAPI expects form-urlencoded, not JSON.
+        // We need to send it as FormData.
+        const formData = new URLSearchParams();
+        formData.append("username", username);
+        formData.append("password", password);
+
+        try {
+          const response = await fetch("http://127.0.0.1:8000/api/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: formData.toString(),
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            localStorage.setItem("access_token", data.access_token);
+            authMessage.style.color = "#4CAF50";
+            authMessage.textContent = "Login successful! Redirecting...";
+            window.location.href = "index.html"; // Redirect to the main dashboard
+          } else {
+            const errorData = await response.json();
+            authMessage.style.color = "#F44336";
+            authMessage.textContent = `Login failed: ${
+              errorData.detail || "Unknown error"
+            }`;
+          }
+        } catch (error) {
+          authMessage.style.color = "#F44336";
+          authMessage.textContent = `Network error during login: ${error.message}`;
+        }
+      });
+
+      registerBtn.addEventListener("click", async function () {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+
+        if (!username || !password) {
+          authMessage.style.color = "#FFC107";
+          authMessage.textContent = "Please enter both username and password.";
+          return;
+        }
+
+        authMessage.style.color = "#c0c0c0";
+        authMessage.textContent = "Registering...";
+
+        const response = await authenticate("/api/users/register", {
+          username: username,
+          password: password,
+        });
+
+        if (response && response.ok) {
+          const data = await response.json();
+          authMessage.style.color = "#4CAF50";
+          authMessage.textContent = `Registration successful for ${data.username}! You can now login.`;
+          isLoginMode = true; // Switch to login mode after successful registration
+          updateAuthModeUI();
+        } else if (response) {
+          const errorData = await response.json();
+          authMessage.style.color = "#F44336";
+          authMessage.textContent = `Registration failed: ${
+            errorData.detail || "Unknown error"
+          }`;
+        }
+      });
+
+      updateAuthModeUI(); // Initialize UI state on load
+    </script>
+  </body>
+</html>

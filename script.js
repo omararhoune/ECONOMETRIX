@@ -1,6 +1,3 @@
-
-
-
 // script.js
 
 // === GLOBAL HELPER FUNCTIONS (Accessible everywhere) ===
@@ -31,6 +28,76 @@ if (savedHidePreferenceOnLoad === 'true') {
 
 // === MAIN DOM CONTENT LOADED EVENT LISTENER ===
 document.addEventListener('DOMContentLoaded', function() {
+    // --- Authentication Management ---
+    const PROTECTED_PAGES = [
+        'statistics', 'modeling-forecasting', 'time-series',
+        'forecast-visualization', 'financial', 'reports', 'settings'
+    ];
+
+    function isLoggedIn() {
+        return localStorage.getItem('access_token') !== null;
+    }
+
+    function redirectToLogin() {
+        if (window.location.pathname !== '/login.html') {
+            window.location.href = 'login.html';
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('access_token');
+        redirectToLogin();
+    }
+
+    // This block handles initial authentication and redirects if necessary.
+    // It runs when the script loads, ensuring no direct access to protected pages without a token.
+    const path = window.location.pathname;
+    const isLoginPage = path === '/login.html';
+    const isIndexPage = path === '/index.html';
+    
+    // Determine the page currently being loaded, or default to 'data-workbench' for index.html
+    let currentPageName = 'data-workbench'; // Default
+    if (isIndexPage) {
+        const activePageElement = document.querySelector('.sidebar-nav li.active');
+        if (activePageElement) {
+            currentPageName = activePageElement.dataset.page;
+        }
+    } else if (path.startsWith('/pages/')) {
+        currentPageName = path.replace('/pages/', '').replace('.html', '');
+    }
+
+    if (!isLoggedIn() && !isLoginPage) {
+        // If on index.html and the determined current page is protected
+        if (isIndexPage && PROTECTED_PAGES.includes(currentPageName)) {
+            redirectToLogin();
+            return;
+        } 
+        // If on any other HTML page (e.g., direct link to a /pages/ page) and not logged in
+        else if (!isIndexPage) {
+            redirectToLogin();
+            return;
+        }
+    } else if (isLoggedIn() && isIndexPage) {
+        // If logged in on index, ensure sidebar has an active page set
+        const activePage = document.querySelector('.sidebar-nav li.active');
+        if (!activePage) {
+             const dataWorkbenchItem = document.querySelector('.sidebar-nav li[data-page="data-workbench"]');
+             if (dataWorkbenchItem) {
+                 dataWorkbenchItem.classList.add('active');
+             }
+        }
+    }
+
+
+    // --- Logout Button Listener ---
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            logout();
+        });
+    }
+
     const dynamicContentArea = document.getElementById('dynamicContentArea');
     const sidebarNavItems = document.querySelectorAll('.sidebar-nav li');
 
@@ -58,7 +125,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     /**
-     * Simulates a backend API call.
+    * Simulates a backend API call.
      * @param {string} endpoint - The API endpoint to call.
      * @param {object|FormData} payload - The data to send with the request.
      * @param {string} actionName - A descriptive name for the action being performed (for error messages).
@@ -68,12 +135,21 @@ document.addEventListener('DOMContentLoaded', function() {
     async function simulateBackendCall(endpoint, payload, actionName) {
         console.log(`Making call to ${endpoint} with payload:`, payload);
         let requestOptions;
+        const token = localStorage.getItem('access_token');
+        const headers = {};
+
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
         if (payload instanceof FormData) {
-            requestOptions = { method: 'POST', body: payload };
+            // FormData automatically sets 'Content-Type': 'multipart/form-data'
+            requestOptions = { method: 'POST', headers: headers, body: payload };
         } else {
+            headers['Content-Type'] = 'application/json'; // Only add JSON type if not FormData
             requestOptions = {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: headers,
                 body: JSON.stringify(payload)
             };
         }
@@ -82,23 +158,53 @@ document.addEventListener('DOMContentLoaded', function() {
             const response = await fetch(`http://127.0.0.1:8000${endpoint}`, requestOptions);
 
             if (!response.ok) {
+                // If 401 Unauthorized, and not on login page, redirect to login
+                if (response.status === 401 && window.location.pathname !== '/login.html') {
+                    logout(); // Clear token and redirect
+                    throw new Error("Authentication failed. Redirecting to login.");
+                }
+
                 const errorBody = await response.text();
-                throw new Error(`Failed to load data for '${actionName}'. Status: ${response.status} (${response.statusText}). Details: ${errorBody.substring(0, 200)}...`);
+                // Attempt to parse JSON error, fallback to text
+                let errorDetails = errorBody;
+                try {
+                    const jsonError = JSON.parse(errorBody);
+                    errorDetails = jsonError.detail || jsonError.message || errorBody;
+                } catch (jsonParseError) {
+                    // Not a JSON error, use plain text
+                }
+
+                throw new Error(`Failed to load data for '${actionName}'. Status: ${response.status} (${response.statusText}). Details: ${errorDetails.substring(0, 200)}...`);
             }
             const result = await response.json();
 
             // Update currentDataId and trigger relevant UI updates if applicable
-            if (endpoint.startsWith('/api/import/') || endpoint === '/api/data/clean' || endpoint === '/api/data/preview' || endpoint === '/api/data/detect-issues' || endpoint === '/api/data/filter') {
-                currentDataId = result.data_id || currentDataId;
-                if (result.data_preview && result.column_info) {
-                    displayCleaningReport(result);
-                    updateDataPreview(result.data_preview, result.column_info || [], `Data updated after ${actionName}. Showing preview.`);
-                    populateColumnSelect(result.column_info || []);
-                } else if (endpoint === '/api/data/detect-issues' && result.detection_results) {
-                    displayCleaningReport(result);
+            // This logic is somewhat coupled, but acceptable for a dashboard script.
+            const dataUpdateEndpoints = [
+                '/api/import/', '/api/data/clean', '/api/data/preview',
+                '/api/data/detect-issues', '/api/data/filter', '/api/execute-code/python'
+            ];
+            const isDataUpdateEndpoint = dataUpdateEndpoints.some(ep => endpoint.startsWith(ep));
+
+            if (isDataUpdateEndpoint) {
+                // Ensure currentDataId is always updated if a new one is provided or retained.
+                // This covers cases where `data_id` might change (e.g., after custom code).
+                if (result.data_id) {
+                    currentDataId = result.data_id;
                 }
 
-                if (endpoint.startsWith('/api/import/') || endpoint === '/api/data/clean') {
+                // General updates for operations that modify or preview data
+                if (result.data_preview && result.column_info) {
+                    displayCleaningReport(result); // Display reports if available
+                    updateDataPreview(result.data_preview, result.column_info, `Data updated after ${actionName}. Showing preview.`);
+                    populateColumnSelect(result.column_info);
+                    populateFilterDropdowns(result.column_info); // Also update filter dropdowns
+                } else if (endpoint === '/api/data/detect-issues' && result.detection_results) {
+                    displayCleaningReport(result); // Only display detection results if explicitly detected
+                }
+
+                // Specifically fetch summary statistics if data was imported, cleaned, or modified by custom code
+                if (endpoint.startsWith('/api/import/') || endpoint === '/api/data/clean' || endpoint === '/api/execute-code/python') {
                    fetchSummaryStatistics(currentDataId);
                 }
             }
@@ -108,7 +214,6 @@ document.addEventListener('DOMContentLoaded', function() {
             throw error;
         }
     }
-
     /**
      * Loads HTML content into the dynamic content area and initializes its scripts.
      * @param {string} pageName - The name of the HTML file (e.g., 'data-workbench').
@@ -166,6 +271,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     html += `<li><strong>${type.replace(/_/g, ' ')}:</strong>`;
                     html += `<ul>`;
                     for (const key in detectionResults[type]) {
+                        // Ensure values are stringified for display, especially if they are objects
                         html += `<li>${key}: ${JSON.stringify(detectionResults[type][key])}</li>`;
                     }
                     html += `</ul></li>`;
@@ -237,10 +343,12 @@ document.addEventListener('DOMContentLoaded', function() {
      * @param {string} message - Message to display if data is empty.
      */
     function updateDataPreview(data, columnInfo, message) {
+        const dataPreviewTable = document.getElementById('dataPreviewTable'); // Get the whole table wrapper
         const tableHeaders = document.getElementById('dataPreviewTableHeaders');
         const tableBody = document.getElementById('dataPreviewTableBody');
         const dataPreviewMessage = document.getElementById('dataPreviewMessage');
-        if (!tableHeaders || !tableBody || !dataPreviewMessage) return;
+        if (!dataPreviewTable || !tableHeaders || !tableBody || !dataPreviewMessage) return;
+
         tableHeaders.innerHTML = '';
         tableBody.innerHTML = '';
         dataPreviewMessage.style.display = 'none';
@@ -252,8 +360,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 tableHeaders.appendChild(th);
             });
 
-            if (columnInfo.length === 0 && data) { // Fallback if columnInfo is empty but data exists
-                Object.keys(data).forEach(header => {
+            // Fallback if columnInfo is empty but data exists (should ideally not happen if backend is consistent)
+            if (columnInfo.length === 0 && data[0]) {
+                Object.keys(data[0]).forEach(header => {
                     const th = document.createElement('th');
                     th.textContent = header;
                     tableHeaders.appendChild(th);
@@ -262,6 +371,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             data.forEach(row => {
                 const tr = document.createElement('tr');
+                // Use columnInfo names for consistent order, or fallback to row keys
                 const headersToUse = columnInfo.length > 0 ? columnInfo.map(c => c.name) : Object.keys(row);
                 headersToUse.forEach(header => {
                     const td = document.createElement('td');
@@ -270,8 +380,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 tableBody.appendChild(tr);
             });
+            dataPreviewTable.classList.remove('hidden'); // Show the table
             dataPreviewMessage.style.display = 'none';
         } else {
+            dataPreviewTable.classList.add('hidden'); // Hide the table
             dataPreviewMessage.textContent = message;
             dataPreviewMessage.style.display = 'block';
         }
@@ -287,6 +399,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const cleaningColumnSelect = document.getElementById('cleaningColumnSelect');
         if (!cleaningColumnSelect) return;
 
+        // Preserve selected value across refreshes
+        const currentSelectedValue = cleaningColumnSelect.value;
         cleaningColumnSelect.innerHTML = '<option value="">-- Select a column --</option>';
         columnInfo.forEach(col => {
             const option = document.createElement('option');
@@ -294,6 +408,9 @@ document.addEventListener('DOMContentLoaded', function() {
             option.textContent = `${col.name} (${col.dtype})`;
             cleaningColumnSelect.appendChild(option);
         });
+        if (currentSelectedValue && columnInfo.some(col => col.name === currentSelectedValue)) {
+            cleaningColumnSelect.value = currentSelectedValue;
+        }
     }
 
     /**
@@ -423,11 +540,12 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 const response = await simulateBackendCall('/api/import/file', formData, actionName);
                 console.log(`${actionName} successful:`, response);
-                currentDataId = response.data_id;
+                currentDataId = response.data_id; // Ensure currentDataId is updated here
                 displayCleaningReport(response);
-                updateDataPreview(response.data_preview, response.column_info || [], `Data imported from ${file.name}. Showing preview.`);
-                populateColumnSelect(response.column_info || []);
-                fetchSummaryStatistics(currentDataId);
+                updateDataPreview(response.data_preview, response.column_info, `Data imported from ${file.name}. Showing preview.`);
+                populateColumnSelect(response.column_info);
+                fetchSummaryStatistics(currentDataId); // Fetch stats for new data
+                populateFilterDropdowns(response.column_info); // Populate filter dropdowns as well
             } catch (error) {
                 console.error(`Error during ${actionName}:`, error);
                 displayReportError(error, actionName);
@@ -450,6 +568,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (currentDataId) {
                     alert(`Dataset (ID: ${currentDataId}) accepted! This version is now ready for analysis.`);
                     hideCleaningActions();
+                    // Optionally disable cleaning controls after acceptance
                     if (cleaningActionSelect) cleaningActionSelect.disabled = true;
                     if (applyCleaningBtn) applyCleaningBtn.disabled = true;
                 } else {
@@ -496,7 +615,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (customFillValueGroup) customFillValueGroup.classList.remove('hidden');
                         break;
 
-                    case 'winsorize': // Combined winsorize cases
+                    case 'winsorize':
                         requiresColumn = true;
                         if (winsorizeBoundsGroup) {
                             winsorizeBoundsGroup.classList.remove('hidden');
@@ -515,7 +634,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (cleaningColumnSelect) {
                     cleaningColumnSelect.disabled = !requiresColumn;
                     if (!requiresColumn) {
-                        cleaningColumnSelect.value = "";
+                        cleaningColumnSelect.value = ""; // Clear selection if not needed
                     }
                 }
             };
@@ -545,7 +664,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
 
-                let operationPayload = { type: action, column: column };
+                let operationPayload = { type: action, column: column }; // Default, will be overridden
 
                 switch (action) {
                     case 'dropna_all':
@@ -567,7 +686,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     case 'fillna_mode':
                     case 'fillna_ffill':
                     case 'fillna_bfill':
-                        // Corrected: pass method string, not array from .split()
                         operationPayload = { type: 'fillna', column: column, method: action.split('_')[1] };
                         break;
                     case 'fillna_custom':
@@ -580,7 +698,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     case 'set_dtype_datetime':
                     case 'set_dtype_boolean':
                     case 'set_dtype_categorical':
-                        // Corrected: pass type string, not array from .split()
                         operationPayload = { type: 'set_dtype', column: column, value: action.split('_')[2] };
                         break;
 
@@ -605,11 +722,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 try {
                     const response = await simulateBackendCall('/api/data/clean', { data_id: currentDataId, operations: [operationPayload] }, 'Apply Cleaning');
                     console.log('Cleaning applied:', response);
-                    currentDataId = response.data_id;
+                    currentDataId = response.data_id; // Ensure currentDataId is updated here
                     displayCleaningReport(response);
-                    updateDataPreview(response.data_preview, response.column_info || [], "Data cleaned. Showing preview.");
-                    populateColumnSelect(response.column_info || []);
-                    fetchSummaryStatistics(currentDataId);
+                    updateDataPreview(response.data_preview, response.column_info, "Data cleaned. Showing preview.");
+                    populateColumnSelect(response.column_info);
+                    fetchSummaryStatistics(currentDataId); // Fetch stats for cleaned data
+                    populateFilterDropdowns(response.column_info); // Update filter dropdowns as well
                 } catch (error) {
                     displayReportError(error, 'Apply Cleaning');
                 }
@@ -624,8 +742,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 try {
                     const previewResponse = await simulateBackendCall('/api/data/preview', { data_id: currentDataId }, 'Refresh Data Preview');
-                    updateDataPreview(previewResponse.data_preview, previewResponse.column_info || [], "Data preview refreshed.");
-                    populateColumnSelect(previewResponse.column_info || []);
+                    updateDataPreview(previewResponse.data_preview, previewResponse.column_info, "Data preview refreshed.");
+                    populateColumnSelect(previewResponse.column_info);
+                    populateFilterDropdowns(previewResponse.column_info); // Update filter dropdowns
 
                     const detectResponse = await simulateBackendCall('/api/data/detect-issues', { data_id: currentDataId }, 'Refresh Cleaning Report');
                     displayCleaningReport(detectResponse);
@@ -662,6 +781,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 codeOutput.style.color = '#c0c0c0';
 
                 try {
+                    // Direct fetch call because this endpoint updates data_id and requires specific handling
                     const response = await fetch('http://127.0.0.1:8000/api/execute-code/python', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -678,50 +798,145 @@ document.addEventListener('DOMContentLoaded', function() {
                         let output = `--- Code Output ---\n${result.stdout || ''}`;
                         if (result.stderr) {
                             output += `\n--- Standard Error ---\n${result.stderr}`;
-                            codeOutput.style.color = '#FFC107';
+                            codeOutput.style.color = '#FFC107'; // Warning color for stderr
                         } else {
-                            codeOutput.style.color = '#4CAF50';
+                            codeOutput.style.color = '#4CAF50'; // Success color
                         }
                         codeOutput.textContent = output;
 
                         alert(result.message);
 
-                        currentDataId = result.data_id || currentDataId;
+                        // If the backend returned a new data_id, update it
+                        if (result.data_id) {
+                            currentDataId = result.data_id;
+                        }
 
+                        // Refresh data preview, cleaning report, and summary statistics after successful execution
                         if (currentDataId) {
                            const previewResponse = await simulateBackendCall('/api/data/preview', { data_id: currentDataId }, 'Refresh Data Preview after custom code');
-                           updateDataPreview(previewResponse.data_preview, previewResponse.column_info || [], "Data preview refreshed after custom code.");
-                           populateColumnSelect(previewResponse.column_info || []);
+                           updateDataPreview(previewResponse.data_preview, previewResponse.column_info, "Data preview refreshed after custom code.");
+                           populateColumnSelect(previewResponse.column_info);
+                           populateFilterDropdowns(previewResponse.column_info);
                            fetchSummaryStatistics(currentDataId);
                            const detectResponse = await simulateBackendCall('/api/data/detect-issues', { data_id: currentDataId }, 'Refresh Cleaning Report after custom code');
                            displayCleaningReport(detectResponse);
                         }
 
                     } else {
+                        // Handle server-side errors
                         codeOutput.textContent = `Error: ${result.message}\n--- Standard Output ---\n${result.stdout || ''}\n--- Standard Error ---\n${result.stderr || ''}`;
-                        codeOutput.style.color = '#F44336';
+                        codeOutput.style.color = '#F44336'; // Error color
                         alert(`Failed to execute code: ${result.message}`);
+
+                        // Restore previous data preview on code execution error
                          if (currentDataId) {
                            const previewResponse = await simulateBackendCall('/api/data/preview', { data_id: currentDataId }, 'Restore Data Preview on code error');
-                           updateDataPreview(previewResponse.data_preview, previewResponse.column_info || [], "Data preview reverted to previous state due to code error.");
-                           populateColumnSelect(previewResponse.column_info || []);
+                           updateDataPreview(previewResponse.data_preview, previewResponse.column_info, "Data preview reverted to previous state due to code error.");
+                           populateColumnSelect(previewResponse.column_info);
+                           populateFilterDropdowns(previewResponse.column_info);
                            fetchSummaryStatistics(currentDataId);
                         }
                     }
                 } catch (error) {
+                    // Handle network or unexpected client-side errors during fetch
                     console.error('Error executing custom code (network/unexpected):', error);
                     codeOutput.textContent = `An unexpected error occurred while communicating with the server: ${error.message}`;
                     codeOutput.style.color = '#F44336';
                     alert(`An unexpected error occurred: ${error.message}`);
+
+                    // Restore previous data preview on network error
                      if (currentDataId) {
                         const previewResponse = await simulateBackendCall('/api/data/preview', { data_id: currentDataId }, 'Restore Data Preview on code network error');
-                        updateDataPreview(previewResponse.data_preview, previewResponse.column_info || [], "Data preview reverted to previous state due to network error.");
-                        populateColumnSelect(previewResponse.column_info || []);
+                        updateDataPreview(previewResponse.data_preview, previewResponse.column_info, "Data preview reverted to previous state due to network error.");
+                        populateColumnSelect(previewResponse.column_info);
+                        populateFilterDropdowns(previewResponse.column_info);
                         fetchSummaryStatistics(currentDataId);
                     }
                 }
             };
-        }
+        } // <--- The Custom Code block ends here.
+
+
+        // Data Export Elements
+        const exportFormatSelect = document.getElementById('exportFormatSelect');
+        const exportFileNameInput = document.getElementById('exportFileNameInput');
+        const exportDataBtn = document.getElementById('exportDataBtn');
+        const exportMessage = document.getElementById('exportMessage'); // Get a reference to the message element
+
+
+        if (exportDataBtn) {
+            exportDataBtn.onclick = async () => {
+                if (!currentDataId) {
+                    alert('Please import data first before exporting.');
+                    if (exportMessage) exportMessage.textContent = 'Error: No data loaded to export.';
+                    return;
+                }
+
+                const format = exportFormatSelect ? exportFormatSelect.value : 'csv';
+                let fileName = exportFileNameInput ? exportFileNameInput.value.trim() : `econometrix_export_${currentDataId}`;
+                // Ensure filename has an extension if user didn't provide one
+                if (!fileName.includes('.') || fileName.split('.').pop().length > 4) { // Simple check for extension
+                    fileName = `${fileName}.${format}`;
+                }
+
+
+                if (exportMessage) exportMessage.textContent = `Preparing to export data as ${format.toUpperCase()}...`;
+                console.log(`Exporting data_id: ${currentDataId}, format: ${format}, filename: ${fileName}`);
+
+                try {
+                    const response = await fetch(`http://127.0.0.1:8000/api/data/export`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            data_id: currentDataId,
+                            format: format,
+                            file_name: fileName
+                        })
+                    });
+
+                    if (!response.ok) {
+                        // Attempt to read JSON error body for more detail
+                        let errorDetails = 'Unknown error.';
+                        try {
+                            const errorBody = await response.json();
+                            errorDetails = errorBody.detail || errorBody.message || errorDetails;
+                        } catch (jsonParseError) {
+                            // If not JSON, just take raw text or default
+                            const textBody = await response.text();
+                            errorDetails = textBody || errorDetails;
+                        }
+                        throw new Error(`Failed to export data. Status: ${response.status}. Details: ${errorDetails}`);
+                    }
+
+                    // Get filename from Content-Disposition header, fallback to client-generated
+                    const contentDisposition = response.headers.get('Content-Disposition');
+                    let suggestedFileName = fileName; // Default to the client-generated filename
+                    if (contentDisposition) {
+                        const fileNameMatch = contentDisposition.match(/filename\*?=(?:UTF-8'')?([^;]+)/i);
+                        if (fileNameMatch && fileNameMatch[1]) {
+                            // Decode URI component to handle UTF-8 filenames correctly
+                            suggestedFileName = decodeURIComponent(fileNameMatch[1]);
+                        }
+                    }
+
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = suggestedFileName; // Use the suggested filename from backend or client
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url); // Clean up the URL object
+                    if (exportMessage) exportMessage.textContent = `Data exported successfully as "${suggestedFileName}".`;
+                    console.log(`Exported file: ${suggestedFileName}`);
+                } catch (error) {
+                    console.error('Error exporting data:', error);
+                    if (exportMessage) exportMessage.textContent = `Error exporting data: ${error.message}`;
+                    alert(`Failed to export data: ${error.message}`);
+                }
+            };
+        } // <--- The Data Export block ends here.
     }
 
     /**
@@ -729,18 +944,28 @@ document.addEventListener('DOMContentLoaded', function() {
      * @param {string} dataId - The ID of the current dataset.
      */
     async function fetchSummaryStatistics(dataId) {
-        console.warn(`fetchSummaryStatistics called. Data ID: ${dataId}`);
+        if (!dataId) {
+            console.warn("fetchSummaryStatistics called with no data ID. Skipping.");
+            const summaryStatsMessage = document.getElementById('summaryStatsMessage');
+            if (summaryStatsMessage) {
+                summaryStatsMessage.textContent = 'No data loaded to calculate summary statistics.';
+                document.getElementById('summaryStatsTable')?.classList.add('hidden');
+            }
+            return;
+        }
+        console.log(`Fetching summary statistics for Data ID: ${dataId}`);
         const summaryStatsMessage = document.getElementById('summaryStatsMessage');
         if (summaryStatsMessage) {
             summaryStatsMessage.textContent = 'Loading summary statistics...';
+            document.getElementById('summaryStatsTable')?.classList.add('hidden'); // Hide table while loading
         }
         try {
-            // FIX: Corrected endpoint to match main.py
             const response = await simulateBackendCall('/api/data/summary-statistics', { data_id: dataId }, 'Fetch Summary Statistics');
             updateSummaryStatistics(response.summary_statistics);
         } catch (error) {
             console.error("Error fetching summary statistics:", error);
             if (summaryStatsMessage) summaryStatsMessage.textContent = `Error loading summary statistics: ${error.message}`;
+            document.getElementById('summaryStatsTable')?.classList.add('hidden');
         }
     }
 
@@ -808,7 +1033,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 tableHtml += `
                     <tr>
                         <td>${colStats.column}</td>
-                        <td>${colStats.count}</td>
+                        <td>${colStats.count !== null ? colStats.count : 'N/A'}</td>
                         <td>${colStats.mean !== null ? colStats.mean.toFixed(2) : 'N/A'}</td>
                         <td>${colStats.std !== null ? colStats.std.toFixed(2) : 'N/A'}</td>
                         <td>${colStats.min !== null ? colStats.min.toFixed(2) : 'N/A'}</td>
@@ -841,13 +1066,18 @@ document.addEventListener('DOMContentLoaded', function() {
      */
     async function fetchCorrelationMatrix(dataId) {
         const correlationMatrixTable = document.getElementById('correlationMatrixTable');
-        const correlationMatrixMessage = document.getElementById('correlationMatrixMessage'); // Removed TableHeaders and TableBody from here
+        const correlationMatrixMessage = document.getElementById('correlationMatrixMessage');
 
-        if (!correlationMatrixTable || !correlationMatrixMessage) return; // Simplified check
+        if (!correlationMatrixTable || !correlationMatrixMessage) return;
 
         correlationMatrixTable.classList.add('hidden');
         correlationMatrixMessage.classList.remove('hidden');
         correlationMatrixMessage.textContent = 'Calculating correlation matrix...';
+
+        if (!dataId) {
+            correlationMatrixMessage.textContent = 'No data loaded to calculate correlation matrix.';
+            return;
+        }
 
         try {
             const response = await simulateBackendCall('/api/statistics/correlation-matrix', { data_id: dataId }, 'Fetch Correlation Matrix');
@@ -926,7 +1156,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const rowData = correlationMatrixData[rowName];
                 let value = 'N/A';
                 if (rowData && typeof rowData === 'object' && rowData[colName] !== null && rowData[colName] !== undefined) {
-                    value = rowData[colName];
+                    value = parseFloat(rowData[colName]).toFixed(2); // Format to 2 decimal places
                 }
                 tdValue.textContent = value;
                 tr.appendChild(tdValue);
@@ -956,23 +1186,23 @@ document.addEventListener('DOMContentLoaded', function() {
         const fPValue = results.f_pvalue;
 
         let rSquaredCommentary = '';
-        if (rSquared !== null) {
+        if (rSquared !== null && rSquared !== undefined) {
             rSquaredCommentary = `The R-squared value of ${rSquared.toFixed(4)} indicates that approximately ${ (rSquared * 100).toFixed(2) }% of the variance in the dependent variable (<strong>${results.dependent_var}</strong>) is explained by the independent variables in this model. A higher R-squared suggests a better fit, but it's important not to over-interpret. It doesn't confirm causality or model correctness on its own.`;
         }
 
         let adjRSquaredCommentary = '';
-        if (adjRSquared !== null) {
+        if (adjRSquared !== null && adjRSquared !== undefined) {
             adjRSquaredCommentary = `The Adjusted R-squared (${adjRSquared.toFixed(4)}) is similar to R-squared but accounts for the number of predictors in the model. It's often preferred when comparing models with different numbers of independent variables, as it penalizes the addition of unnecessary predictors that do not significantly improve the model.`;
         }
 
         let fStatisticCommentary = '';
-        if (fPValue !== null) {
+        if (fPValue !== null && fPValue !== undefined) {
             if (fPValue < 0.01) {
-                fStatisticCommentary = `The F-statistic (${results.f_statistic.toFixed(2)}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is statistically significant at the 1% level. This means that at least one of the independent variables is useful in predicting the dependent variable, or that the model as a whole has significant explanatory power.`;
+                fStatisticCommentary = `The F-statistic (${results.f_statistic !== null && results.f_statistic !== undefined ? results.f_statistic.toFixed(2) : 'N/A'}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is statistically significant at the 1% level. This means that at least one of the independent variables is useful in predicting the dependent variable, or that the model as a whole has significant explanatory power.`;
             } else if (fPValue < 0.05) {
-                fStatisticCommentary = `The F-statistic (${results.f_statistic.toFixed(2)}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is statistically significant at the 5% level. This indicates that the independent variables, as a group, contribute significantly to explaining the variation in the dependent variable.`;
+                fStatisticCommentary = `The F-statistic (${results.f_statistic !== null && results.f_statistic !== undefined ? results.f_statistic.toFixed(2) : 'N/A'}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is statistically significant at the 5% level. This indicates that the independent variables, as a group, contribute significantly to explaining the variation in the dependent variable.`;
             } else {
-                fStatisticCommentary = `The F-statistic (${results.f_statistic.toFixed(2)}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is not statistically significant at common levels (e.g., 5% or 1%). This implies that the independent variables, as a group, do not significantly explain the variation in the dependent variable.`;
+                fStatisticCommentary = `The F-statistic (${results.f_statistic !== null && results.f_statistic !== undefined ? results.f_statistic.toFixed(2) : 'N/A'}) with a p-value of ${results.f_pvalue.toExponential(3)} suggests that the overall regression model is not statistically significant at common levels (e.g., 5% or 1%). This implies that the independent variables, as a group, do not significantly explain the variation in the dependent variable.`;
             }
         }
 
@@ -991,14 +1221,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     <tr><th colspan="2">Overall Statistics</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>R-squared:</td><td>${rSquared !== null ? rSquared.toFixed(4) : 'N/A'}</td></tr>
+                    <tr><td>R-squared:</td><td>${rSquared !== null && rSquared !== undefined ? rSquared.toFixed(4) : 'N/A'}</td></tr>
                     <tr class="commentary-row"><td colspan="2" class="commentary">${rSquaredCommentary}</td></tr>
-                    <tr><td>Adj. R-squared:</td><td>${adjRSquared !== null ? adjRSquared.toFixed(4) : 'N/A'}</td></tr>
+                    <tr><td>Adj. R-squared:</td><td>${adjRSquared !== null && adjRSquared !== undefined ? adjRSquared.toFixed(4) : 'N/A'}</td></tr>
                     <tr class="commentary-row"><td colspan="2" class="commentary">${adjRSquaredCommentary}</td></tr>
-                    <tr><td>F-statistic:</td><td>${results.f_statistic !== null ? results.f_statistic.toFixed(2) : 'N/A'}</td></tr>
-                    <tr><td>Prob (F-statistic):</td><td>${fPValue !== null ? fPValue.toExponential(3) : 'N/A'}</td></tr>
+                    <tr><td>F-statistic:</td><td>${results.f_statistic !== null && results.f_statistic !== undefined ? results.f_statistic.toFixed(2) : 'N/A'}</td></tr>
+                    <tr><td>Prob (F-statistic):</td><td>${fPValue !== null && fPValue !== undefined ? fPValue.toExponential(3) : 'N/A'}</td></tr>
                     <tr class="commentary-row"><td colspan="2" class="commentary">${fStatisticCommentary}</td></tr>
-                    <tr><td>No. Observations:</td><td>${results.n_observations !== null ? results.n_observations : 'N/A'}</td></tr>
+                    <tr><td>No. Observations:</td><td>${results.n_observations !== null && results.n_observations !== undefined ? results.n_observations : 'N/A'}</td></tr>
                     <tr><td>Dependent Var:</td><td>${results.dependent_var || 'N/A'}</td></tr>
                 </tbody>
             </table>
@@ -1031,7 +1261,7 @@ document.addEventListener('DOMContentLoaded', function() {
             let pValueComment = '';
             let significanceStar = '';
 
-            if (pValue !== null) {
+            if (pValue !== null && pValue !== undefined) {
                 if (pValue < 0.01) {
                     significanceStar = '***';
                     pValueComment = `Very highly statistically significant (p < 0.01).`;
@@ -1049,16 +1279,16 @@ document.addEventListener('DOMContentLoaded', function() {
             html += `
                 <tr>
                     <td>${variable}</td>
-                    <td>${stats.coefficient !== null ? stats.coefficient.toFixed(4) : 'N/A'}</td>
-                    <td>${stats.std_err !== null ? stats.std_err.toFixed(4) : 'N/A'}</td>
-                    <td>${stats.t_value !== null ? stats.t_value.toFixed(3) : 'N/A'}</td>
-                    <td>${pValue !== null ? pValue.toExponential(3) : 'N/A'} ${significanceStar}</td>
+                    <td>${stats.coefficient !== null && stats.coefficient !== undefined ? stats.coefficient.toFixed(4) : 'N/A'}</td>
+                    <td>${stats.std_err !== null && stats.std_err !== undefined ? stats.std_err.toFixed(4) : 'N/A'}</td>
+                    <td>${stats.t_value !== null && stats.t_value !== undefined ? stats.t_value.toFixed(3) : 'N/A'}</td>
+                    <td>${pValue !== null && pValue !== undefined ? pValue.toExponential(3) : 'N/A'} ${significanceStar}</td>
                 </tr>
                 <tr class="commentary-row"><td colspan="5" class="commentary">
                     <strong>Interpretation for ${variable}:</strong> ${
-                        variable === 'Intercept'
-                            ? `The intercept of ${stats.coefficient !== null ? stats.coefficient.toFixed(4) : 'N/A'} represents the expected value of the dependent variable when all independent variables are zero. This term accounts for the baseline level of the dependent variable. ${pValueComment}`
-                            : `A one-unit increase in <strong>${variable}</strong> is associated with an estimated ${stats.coefficient !== null ? stats.coefficient.toFixed(4) : 'N/A'} change in <strong>${results.dependent_var}</strong>, holding all other independent variables constant. This indicates the isolated impact of this variable on the dependent variable. ${pValueComment}`
+                        variable === 'Intercept' || variable === 'const'
+                            ? `The intercept of ${stats.coefficient !== null && stats.coefficient !== undefined ? stats.coefficient.toFixed(4) : 'N/A'} represents the expected value of the dependent variable when all independent variables are zero. This term accounts for the baseline level of the dependent variable. ${pValueComment}`
+                            : `A one-unit increase in <strong>${variable}</strong> is associated with an estimated ${stats.coefficient !== null && stats.coefficient !== undefined ? stats.coefficient.toFixed(4) : 'N/A'} change in <strong>${results.dependent_var}</strong>, holding all other independent variables constant. This indicates the isolated impact of this variable on the dependent variable. ${pValueComment}`
                     }
                 </td></tr>
             `;
@@ -1098,11 +1328,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const bic = results.bic;
 
         let aicBicCommentary = '';
-        if (aic !== null && bic !== null) {
+        if (aic !== null && aic !== undefined && bic !== null && bic !== undefined) {
             aicBicCommentary = `AIC (${aic.toFixed(2)}) and BIC (${bic.toFixed(2)}) are information criteria used to compare different ARIMA models. Lower values generally indicate a better model fit while penalizing models with more parameters (complexity). BIC typically penalizes complexity more heavily than AIC, favoring simpler models.`;
-        } else if (aic !== null) {
+        } else if (aic !== null && aic !== undefined) {
             aicBicCommentary = `AIC (${aic.toFixed(2)}) is a measure of model fit that balances goodness of fit with model complexity. Lower AIC values are preferred when comparing models, as they suggest a better balance between fit and parsimony.`;
-        } else if (bic !== null) {
+        } else if (bic !== null && bic !== undefined) {
             aicBicCommentary = `BIC (${bic.toFixed(2)}) is a measure of model fit that balances goodness of fit with model complexity, with a stronger penalty for more parameters than AIC. Lower BIC values are preferred for model selection.`;
         }
 
@@ -1126,7 +1356,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <tr><th colspan="2">Model Statistics</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>ARIMA Order (p, d, q):</td><td>(${results.p}, ${results.d}, ${results.q})</td></tr>
+                    <tr><td>ARIMA Order (p, d, q):</td><td>(${results.p !== null ? results.p : 'N/A'}, ${results.d !== null ? results.d : 'N/A'}, ${results.q !== null ? results.q : 'N/A'})</td></tr>
                     <tr><td>Log Likelihood:</td><td>${logLikelihood !== null ? logLikelihood.toFixed(4) : 'N/A'}</td></tr>
                     <tr class="commentary-row"><td colspan="2" class="commentary">The Log Likelihood (${logLikelihood !== null ? logLikelihood.toFixed(4) : 'N/A'}) is a measure of how well the model fits the data. A higher log-likelihood generally indicates a better fit, but it doesn't penalize model complexity.</td></tr>
                     <tr><td>AIC:</td><td>${aic !== null ? aic.toFixed(2) : 'N/A'}</td></tr>
@@ -1165,7 +1395,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 let pValueComment = '';
                 let significanceStar = '';
 
-                if (pValue !== null) {
+                if (pValue !== null && pValue !== undefined) {
                     if (pValue < 0.01) {
                         significanceStar = '***';
                         pValueComment = `Very highly significant (p < 0.01).`;
@@ -1305,8 +1535,8 @@ document.addEventListener('DOMContentLoaded', function() {
      * @param {string} selectedModel - The currently selected model ('ols', 'arima', etc.).
      */
     function showModelUI(selectedModel) {
-        const olsRegressionPanel = document.getElementById('olsRegressionUI'); // Corrected ID
-        const arimaModelPanel = document.getElementById('arimaUI'); // Corrected ID
+        const olsRegressionPanel = document.getElementById('olsRegressionUI');
+        const arimaModelPanel = document.getElementById('arimaUI');
 
         if (olsRegressionPanel) {
             olsRegressionPanel.classList.toggle('hidden', selectedModel !== 'ols');
@@ -1314,29 +1544,26 @@ document.addEventListener('DOMContentLoaded', function() {
         if (arimaModelPanel) {
             arimaModelPanel.classList.toggle('hidden', selectedModel !== 'arima');
         }
-        // Add more model panels here as needed (e.g., if you add 'prophet', 'xgboost', etc.)
     }
 
     /**
      * Initializes the Unit Root Test widget.
      */
     function initializeUnitRootTestWidget() {
-        console.log("Initializing Unit Root Test widget."); // Changed from warn to log
+        console.log("Initializing Unit Root Test widget.");
         const unitRootResultsArea = document.getElementById('unitRootResultsArea');
         if (unitRootResultsArea) {
              unitRootResultsArea.innerHTML = '<p class="no-report">Select a time series and click "Run ADF Test".</p>';
         }
 
-        const runAdfTestBtn = document.getElementById('runUnitRootTestBtn'); // Corrected ID
+        const runAdfTestBtn = document.getElementById('runUnitRootTestBtn');
         if (runAdfTestBtn) {
             runAdfTestBtn.onclick = runAdfTest;
         }
 
         const unitRootSeriesSelect = document.getElementById('unitRootSeriesSelect');
-         if (unitRootSeriesSelect && currentDataId) {
+         if (unitRootSeriesSelect) { // Always try to populate, even if dataId is null, to show '-- Select Series --'
             populateUnitRootSeriesSelector(currentDataId);
-        } else if (unitRootSeriesSelect) {
-            unitRootSeriesSelect.innerHTML = '<option value="">-- Select Series --</option>';
         }
     }
 
@@ -1348,7 +1575,13 @@ document.addEventListener('DOMContentLoaded', function() {
         const unitRootSeriesSelect = document.getElementById('unitRootSeriesSelect');
         if (!unitRootSeriesSelect) return;
 
+        const currentSelectedValue = unitRootSeriesSelect.value; // Preserve selection
         unitRootSeriesSelect.innerHTML = '<option value="">-- Select Series --</option>';
+
+        if (!dataId) {
+            console.warn("populateUnitRootSeriesSelector called with no data ID. Cannot fetch columns.");
+            return;
+        }
 
         try {
             const response = await simulateBackendCall('/api/data/column-info', { data_id: dataId }, 'Fetch Column Info for Unit Root Test');
@@ -1359,6 +1592,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 option.textContent = `${col.name} (${col.dtype})`;
                 unitRootSeriesSelect.appendChild(option);
             });
+            if (currentSelectedValue && numericColumns.some(col => col.name === currentSelectedValue)) {
+                unitRootSeriesSelect.value = currentSelectedValue;
+            }
         } catch (error) {
             console.error("Error populating Unit Root series selector:", error);
         }
@@ -1433,6 +1669,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(response => {
                     updateDataPreview(response.data_preview, response.column_info, "Data preview refreshed.");
                     populateColumnSelect(response.column_info);
+                    populateFilterDropdowns(response.column_info); // Also update filter dropdowns
                     return simulateBackendCall('/api/data/detect-issues', { data_id: currentDataId }, 'Refresh Cleaning Report');
                 })
                 .then(reportResponse => {
@@ -1453,7 +1690,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const summaryStatsMessage = document.getElementById('summaryStatsMessage');
         const correlationMatrixMessage = document.getElementById('correlationMatrixMessage');
-        const unitRootResultsArea = document.getElementById('unitRootResultsArea'); // Get Unit Root message area
+        const unitRootResultsArea = document.getElementById('unitRootResultsArea');
 
         // Set initial messages
         if (summaryStatsMessage) summaryStatsMessage.textContent = 'Loading summary statistics...';
@@ -1471,7 +1708,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Fetch and display data for each widget on this page
         fetchSummaryStatistics(currentDataId);
         fetchCorrelationMatrix(currentDataId);
-        initializeUnitRootTestWidget(); // Initialize Unit Root Test widget
+        initializeUnitRootTestWidget();
     }
 
     /**
@@ -1493,6 +1730,7 @@ document.addEventListener('DOMContentLoaded', function() {
             modelSelect.onchange = (event) => {
                 const selectedModel = event.target.value;
                 showModelUI(selectedModel);
+                // Repopulate selectors for the newly selected model only if data is available
                 if (currentDataId) {
                     if (selectedModel === 'ols') {
                         populateModelingVariableSelectors(currentDataId);
@@ -1503,6 +1741,7 @@ document.addEventListener('DOMContentLoaded', function() {
             };
         }
 
+        // Set initial model based on current selection or default
         const initialModel = modelSelect ? modelSelect.value : 'ols';
         showModelUI(initialModel); // Show UI for the default selected model
 
@@ -1514,6 +1753,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 populateArimaSeriesSelector(currentDataId);
             }
         } else {
+            // If no data, display message in both OLS and ARIMA areas
             if (olsResultsArea) olsResultsArea.innerHTML = '<p class="no-report">Please import data on the Data page to run models.</p>';
             if (arimaResultsArea) arimaResultsArea.innerHTML = '<p class="no-report">Please import data on the Data page to run models.</p>';
         }
@@ -1543,7 +1783,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 datasets: [
                     {
                         label: 'Dataset 1',
-                        data: [],
+                        data: [12, 19, 3, 5, 2, 3], // Example data
                         borderColor: '#4CAF50',
                         backgroundColor: 'rgba(76, 175, 80, 0.2)',
                         fill: false,
@@ -1551,7 +1791,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     },
                     {
                         label: 'Dataset 2',
-                        data: [],
+                        data: [5, 10, 8, 15, 7, 11], // Example data
                         borderColor: '#2196F3',
                         backgroundColor: 'rgba(33, 150, 243, 0.2)',
                         fill: false,
@@ -1559,7 +1799,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     },
                     {
                         label: 'Dataset 3',
-                        data: [],
+                        data: [8, 14, 6, 10, 12, 9], // Example data
                         borderColor: '#FFC107',
                         backgroundColor: 'rgba(255, 193, 7, 0.2)',
                         fill: false,
@@ -1602,6 +1842,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         });
+        // Dummy function to fetch data for the chart, replace with actual API call
+        // fetchDataForKeyAnalysisChart();
     }
 
     /**
@@ -1615,11 +1857,11 @@ document.addEventListener('DOMContentLoaded', function() {
         chartInstances['forecastChart'] = new Chart(forecastCtx.getContext('2d'), {
             type: 'line',
             data: {
-                labels: ['Sbooooa', 'SbyUia', 'OAI', '1800se'],
+                labels: ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06', '2023-07', '2023-08', '2023-09', '2023-10', '2023-11', '2023-12', '2024-01', '2024-02', '2024-03'], // Example labels
                 datasets: [
                     {
                         label: 'Historical Data',
-                        data: [],
+                        data: [100, 110, 105, 120, 115, 130, 125, 140, 135, 150, 145, 160], // Example historical data
                         borderColor: '#4CAF50',
                         backgroundColor: 'rgba(76, 175, 80, 0.1)',
                         fill: true,
@@ -1627,6 +1869,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     },
                     {
                         label: 'Predicted Data',
+                        data: [null, null, null, null, null, null, null, null, null, null, null, 160, 165, 170, 175], // Example predicted data (starts after historical)
                         borderColor: '#2196F3',
                         backgroundColor: 'rgba(33, 150, 243, 0.3)',
                         fill: true,
@@ -1639,7 +1882,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: {
-                        display: false
+                        labels: {
+                            color: '#c0c0c0'
+                        }
                     },
                     tooltip: {
                         backgroundColor: '#333',
@@ -1667,6 +1912,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         });
+        // Dummy function to fetch data for the chart, replace with actual API call
+        // fetchDataForForecastVisualizationChart();
     }
 
 
@@ -1692,12 +1939,12 @@ document.addEventListener('DOMContentLoaded', function() {
             clearFilterSelectionBtn.onclick = clearAllFilters;
         }
 
-        // Add a default filter row if none exist
+        // Add a default filter row if none exist on page load
         if (filterConditionsContainer && filterConditionsContainer.children.length === 0) {
             addFilterConditionRow();
         }
 
-        // Event delegation for operator change
+        // Event delegation for operator change on dynamically added rows
         if(filterConditionsContainer) {
             filterConditionsContainer.addEventListener('change', function(event) {
                 if (event.target && event.target.classList.contains('filter-operator-select')) {
@@ -1705,7 +1952,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
         }
-
 
         // Populate dropdowns initially if data is already loaded
         if (currentDataId) {
@@ -1721,7 +1967,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 });
         } else {
-            populateFilterDropdowns([]);
+            populateFilterDropdowns([]); // Populate with empty options if no data
         }
     }
 
@@ -1735,7 +1981,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!columnsToSelect && filterColumnSelects.length === 0) return;
 
+        // Populate the multi-select for column selection
         if (columnsToSelect) {
+            const currentSelectedValues = Array.from(columnsToSelect.options)
+                                                .filter(option => option.selected)
+                                                .map(option => option.value);
             columnsToSelect.innerHTML = '';
             columnInfo.forEach(col => {
                 const option = document.createElement('option');
@@ -1743,8 +1993,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 option.textContent = `${col.name} (${col.dtype})`;
                 columnsToSelect.appendChild(option);
             });
+            // Restore previously selected values
+            Array.from(columnsToSelect.options).forEach(option => {
+                if (currentSelectedValues.includes(option.value)) {
+                    option.selected = true;
+                }
+            });
         }
 
+        // Populate individual filter condition dropdowns
         filterColumnSelects.forEach(select => {
             const selectedValue = select.value; // Preserve selected value if it exists
             select.innerHTML = '<option value="">-- Select Column --</option>';
@@ -1800,8 +2057,9 @@ document.addEventListener('DOMContentLoaded', function() {
             </button>
         `;
 
-        newRow.querySelector('.remove-filter-btn').onclick = removeFilterConditionRow;
-        newRow.querySelector('.filter-operator-select').onchange = handleOperatorChange;
+        // Attach event listeners directly to the new elements
+        newRow.querySelector('.remove-filter-btn').addEventListener('click', removeFilterConditionRow);
+        newRow.querySelector('.filter-operator-select').addEventListener('change', handleOperatorChange);
 
         filterConditionsContainer.appendChild(newRow);
 
@@ -1821,7 +2079,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 .catch(error => console.error("Error populating new filter row columns:", error));
         } else {
             const newColumnSelect = newRow.querySelector('.filter-column-select');
-            newColumnSelect.innerHTML = '<option value="">-- Select Column --</option>';
+            newColumnSelect.innerHTML = '<option value="">-- Select Column --</option>'; // Clear if no data
         }
     }
 
@@ -1880,16 +2138,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let finalSelectedColumnsToBackend = null;
 
-        if (allColumnOptions.length > 0) {
-            if (selectedColumnsByUser.length > 0 && selectedColumnsByUser.length < allColumnOptions.length) {
-                finalSelectedColumnsToBackend = selectedColumnsByUser;
-            }
+        // Only send selected_columns if some columns are explicitly selected AND it's not all columns (which means no change)
+        if (allColumnOptions.length > 0 && selectedColumnsByUser.length > 0 && selectedColumnsByUser.length < allColumnOptions.length) {
+            finalSelectedColumnsToBackend = selectedColumnsByUser;
+        } else if (selectedColumnsByUser.length === allColumnOptions.length) {
+            // If all are selected, it's equivalent to selecting none (keeping all original columns)
+            finalSelectedColumnsToBackend = null;
         }
+
 
         const filters = [];
         let hasError = false;
 
         filterConditionsContainer.querySelectorAll('.filter-condition-row').forEach(row => {
+            if (hasError) return; // Stop processing if an error has already occurred
+
             const columnSelect = row.querySelector('.filter-column-select');
             const operatorSelect = row.querySelector('.filter-operator-select');
             const valueInput = row.querySelector('.filter-value-input');
@@ -1898,36 +2161,35 @@ document.addEventListener('DOMContentLoaded', function() {
             const operator = operatorSelect.value;
             let value = valueInput.value.trim();
 
-            // Skip empty rows if they don't have a column selected and aren't null checks
-            if (!column && !(operator === 'is_null' || operator === 'is_not_null')) {
-                 if (operator || value) { // If there's an operator or value without a column, it's an error
-                    if(filterResultsReport) filterResultsReport.innerHTML += `<p style="color: #F44336;">Error: Filter condition requires a selected column.</p>`;
-                    hasError = true;
-                 }
-                 return; // Skip genuinely empty rows
+            // Skip genuinely empty rows (no column, no operator, no value)
+            if (!column && !operator && !value) {
+                return;
             }
-            if (!column && operator && !(operator === 'is_null' || operator === 'is_not_null')) { // If operator without column but not a null check
-                if(filterResultsReport) filterResultsReport.innerHTML += `<p style="color: #F44336;">Error: Operator '${operator}' requires a selected column.</p>`;
+
+            // Validation for column selection
+            if (!column && !(operator === 'is_null' || operator === 'is_not_null')) {
+                if(filterResultsReport) filterResultsReport.innerHTML = `<p style="color: #F44336;">Error: Filter condition requires a selected column.</p>`;
                 hasError = true;
                 return;
             }
 
-            if (value !== '') {
-                // Attempt to convert value to number if possible for backend
+            // Validation for value input based on operator
+            if (operator === 'is_null' || operator === 'is_not_null') {
+                value = null; // Value is explicitly null for these operators
+            } else if (value === '') {
+                if(filterResultsReport) filterResultsReport.innerHTML = `<p style="color: #F44336;">Error: Filter value cannot be empty for operator '${operator}' on column '${column}'.</p>`;
+                hasError = true;
+                return;
+            } else {
+                // Attempt to convert value to number if possible for backend, handle boolean strings
                 let processedValueForNumber = value.replace(/,/g, '.');
                 if (!isNaN(processedValueForNumber) && processedValueForNumber !== '') {
                     value = parseFloat(processedValueForNumber);
-                } else if (value.toLowerCase() === 'true') { // Convert specific strings to boolean
+                } else if (value.toLowerCase() === 'true') {
                     value = true;
                 } else if (value.toLowerCase() === 'false') {
                     value = false;
                 }
-            } else if (operator === 'is_null' || operator === 'is_not_null') {
-                value = null; // Value is explicitly null for these operators
-            } else {
-                if(filterResultsReport) filterResultsReport.innerHTML += `<p style="color: #F44336;">Error: Filter value cannot be empty for operator '${operator}' on column '${column}'.</p>`;
-                hasError = true;
-                return;
             }
 
             filters.push({
@@ -1954,16 +2216,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 filterResultsReport.innerHTML = '<p><strong>Filter Results:</strong></p>';
                 if (response.report_messages && response.report_messages.length > 0) {
                     filterResultsReport.innerHTML += '<ul>' + response.report_messages.map(msg => `<li>${msg}</li>`).join('') + '</ul>';
-                } else {
+                } else if (response.message) {
                     filterResultsReport.innerHTML += `<p>${response.message}</p>`;
+                } else {
+                    filterResultsReport.innerHTML += `<p>Filters applied successfully.</p>`;
                 }
             }
 
- updateDataPreview(response.data_preview, response.column_info, response.message);
-            populateFilterDropdowns(response.column_info); // Repopulate dropdowns with potentially new columns
-            populateColumnSelect(response.column_info); // Repopulate cleaning select with potentially new columns
-
-
+            // Update all related UI components
+            updateDataPreview(response.data_preview, response.column_info, response.message);
+            populateFilterDropdowns(response.column_info);
+            populateColumnSelect(response.column_info);
+            fetchSummaryStatistics(currentDataId); // Refresh stats based on filtered data
         } catch (error) {
             console.error('Error applying filters:', error);
             if(filterResultsReport) filterResultsReport.innerHTML = `<p style="color: #F44336;">Error applying filters: ${error.message}</p>`;
@@ -1996,14 +2260,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
         try {
             // Re-request the original data preview to "undo" filtering
-            const response = await simulateBackendCall('/api/data/preview', { data_id: currentDataId }, 'Clear Filters & Reload Original Data');
+            const response = await simulateBackendCall('/api/data/preview', { data_id: currentDataId, reset_filters: true }, 'Clear Filters & Reload Original Data');
             console.log('Original data reloaded:', response);
             if(filterResultsReport) filterResultsReport.innerHTML = '<p>All filters cleared. Showing original data.</p>';
 
             updateDataPreview(response.data_preview, response.column_info, "Showing original data preview.");
-            populateFilterDropdowns(response.column_info); // Update dropdowns to reflect original columns
-            populateColumnSelect(response.column_info); // Update cleaning select to reflect original columns
-
+            populateFilterDropdowns(response.column_info);
+            populateColumnSelect(response.column_info);
+            fetchSummaryStatistics(currentDataId); // Refresh stats based on original data
         } catch (error) {
             console.error('Error clearing filters:', error);
             if(filterResultsReport) filterResultsReport.innerHTML = `<p style="color: #F44336;">Error clearing filters: ${error.message}</p>`;
@@ -2022,9 +2286,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!dependentVariableSelect || !independentVariablesSelect || !olsResultsArea) return;
 
+        const currentDependentVar = dependentVariableSelect.value;
+        const currentIndependentVars = Array.from(independentVariablesSelect.options)
+                                            .filter(option => option.selected)
+                                            .map(option => option.value);
+
         dependentVariableSelect.innerHTML = '<option value="">-- Select Y --</option>';
         independentVariablesSelect.innerHTML = '';
         olsResultsArea.innerHTML = '<p class="no-report">Loading variables...</p>';
+
+        if (!dataId) {
+            olsResultsArea.innerHTML = '<p class="no-report">No data loaded. Please import data on the Data page.</p>';
+            return;
+        }
 
         try {
             const response = await simulateBackendCall('/api/data/column-info', { data_id: dataId }, 'Fetch Column Info for OLS Modeling');
@@ -2046,6 +2320,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 optionX.textContent = `${col.name} (${col.dtype})`;
                 independentVariablesSelect.appendChild(optionX);
             });
+
+            // Restore previous selections
+            if (currentDependentVar && numericColumns.some(col => col.name === currentDependentVar)) {
+                dependentVariableSelect.value = currentDependentVar;
+            }
+            Array.from(independentVariablesSelect.options).forEach(option => {
+                if (currentIndependentVars.includes(option.value)) {
+                    option.selected = true;
+                }
+            });
+
             olsResultsArea.innerHTML = '<p class="no-report">Select variables and click "Run OLS Regression".</p>';
 
         } catch (error) {
@@ -2114,8 +2399,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!arimaSeriesSelect || !arimaResultsArea) return;
 
+        const currentSelectedSeries = arimaSeriesSelect.value;
         arimaSeriesSelect.innerHTML = '<option value="">-- Select Series --</option>';
         arimaResultsArea.innerHTML = '<p class="no-report">Loading available time series...</p>';
+
+        if (!dataId) {
+            arimaResultsArea.innerHTML = '<p class="no-report">No data loaded. Please import data on the Data page.</p>';
+            return;
+        }
 
         try {
             const response = await simulateBackendCall('/api/data/column-info', { data_id: dataId }, 'Fetch Column Info for ARIMA Modeling');
@@ -2132,6 +2423,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 option.textContent = `${col.name} (${col.dtype})`;
                 arimaSeriesSelect.appendChild(option);
             });
+
+            // Restore previous selection
+            if (currentSelectedSeries && numericColumns.some(col => col.name === currentSelectedSeries)) {
+                arimaSeriesSelect.value = currentSelectedSeries;
+            }
+
             arimaResultsArea.innerHTML = '<p class="no-report">Select a time series and ARIMA orders (p, d, q) then click "Run ARIMA Model".</p>';
 
         } catch (error) {
@@ -2220,5 +2517,16 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Initial page load
-    loadPage('data-workbench'); // Load default page on start
+    // Determine which page to load initially based on URL or default
+    const initialPageName = window.location.pathname.startsWith('/pages/')
+        ? window.location.pathname.replace('/pages/', '').replace('.html', '')
+        : 'data-workbench'; // Default to data-workbench for /index.html
+
+    // Set active class for the initial page in sidebar
+    const initialSidebarItem = document.querySelector(`.sidebar-nav li[data-page="${initialPageName}"]`);
+    if (initialSidebarItem) {
+        initialSidebarItem.classList.add('active');
+    }
+
+    loadPage(initialPageName);
 });

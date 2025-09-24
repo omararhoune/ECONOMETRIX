@@ -1,22 +1,141 @@
-from fastapi import FastAPI, HTTPException, UploadFile, File
-from pydantic import BaseModel
-import pandas as pd
-from sqlalchemy import create_engine, text
-import requests
-from typing import Optional, List, Dict, Any, Union, Tuple
+from fastapi import FastAPI, HTTPException, UploadFile, File, Depends, status
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pandas.api.types import is_numeric_dtype, is_string_dtype, is_object_dtype, is_datetime64_any_dtype
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+
+from pydantic import BaseModel, ConfigDict
+import pandas as pd
+from sqlalchemy import create_engine, text, Column, Integer, String, Boolean
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
+
+import secrets
+import hashlib
+import requests
 import numpy as np
 import io
 import json
 import sys
 from contextlib import redirect_stdout, redirect_stderr
 import traceback
-from typing import Tuple
+from datetime import datetime, timedelta, timezone
+from jose import JWTError, jwt
+
+from typing import Optional, List, Dict, Any, Union, Tuple, Annotated # Consolidated typing imports
+
 import statsmodels.api as sm
 from statsmodels.tsa.arima.model import ARIMA
+from pandas.api.types import is_numeric_dtype, is_string_dtype, is_object_dtype, is_datetime64_any_dtype
+
 
 app = FastAPI()
+@app.on_event("startup")
+async def startup_event():
+    create_db_tables()
+    print("Database tables checked/created.")
+
+# --- Database Setup ---
+SQLALCHEMY_DATABASE_URL = "sqlite:///./econometrix.db"
+# For PostgreSQL/MySQL, it would look like:
+# SQLALCHEMY_DATABASE_URL = "postgresql://user:password@postgre_host/db"
+# SQLALCHEMY_DATABASE_URL = "mysql://user:password@mysql_host/db"
+
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False} # Needed for SQLite
+)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+# --- Database Models ---
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True)
+    hashed_password = Column(String) # Store hashed passwords
+    is_active = Column(Boolean, default=True)
+
+# --- Dependency to get DB session ---
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+        
+
+
+
+# --- Security Constants ---
+# To generate a new secret key:
+# import secrets
+# print(secrets.token_urlsafe(32))
+SECRET_KEY = "your-secret-key-here" # <<< IMPORTANT: Change this to a strong, random key in production!
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/token")
+
+# --- Password Hashing Utilities ---
+def hash_password(password: str) -> str:
+    # Using SHA256 for hashing, salts are handled automatically by hashlib.pbkdf2_hmac if iterations are high enough
+    # For stronger production systems, consider libraries like 'passlib'
+    salt = secrets.token_bytes(16)
+    hashed_password = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
+    return (salt + hashed_password).hex()
+
+def verify_password(plain_password: str, hashed_password_hex: str) -> bool:
+    stored_bytes = bytes.fromhex(hashed_password_hex)
+    salt = stored_bytes[:16]
+    stored_hashed_password = stored_bytes[16:]
+    hashed_input_password = hashlib.pbkdf2_hmac('sha256', plain_password.encode('utf-8'), salt, 100000)
+    return secrets.compare_digest(hashed_input_password, stored_hashed_password)
+
+# --- JWT Token Utilities ---
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+# --- User Management & Authentication ---
+def get_user(db: SessionLocal, username: str):
+    return db.query(User).filter(User.username == username).first()
+
+def authenticate_user(db: SessionLocal, username: str, password: str):
+    user = get_user(db, username)
+    if not user:
+        return False
+    if not verify_password(password, user.hashed_password):
+        return False
+    return user
+
+async def get_current_user(token: str = Depends(oauth2_scheme), db: SessionLocal = Depends(get_db)):   
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise credentials_exception
+        token_data = TokenData(username=username)
+    except JWTError:
+        raise credentials_exception
+    user = get_user(db, username=token_data.username)
+    if user is None:
+        raise credentials_exception
+    return user
+
+# --- Function to create tables ---
+def create_db_tables():
+    Base.metadata.create_all(bind=engine)
 
 # --- Helpers for JSON conversion ---
 def _single_numpy_to_native(obj: Any):
@@ -146,6 +265,36 @@ class ARIMARequest(BaseModel):
 class UnitRootTestRequest(BaseModel):
     data_id: str
     series_name: str
+    
+class ExportRequest(BaseModel):
+    data_id: str
+    format: str # e.g., 'csv', 'excel', 'json'
+    file_name: Optional[str] = None
+    
+ 
+ 
+class UserBase(BaseModel):
+    username: str
+
+class UserCreate(UserBase):
+    password: str
+
+class UserLogin(UserBase):
+    password: str
+
+
+class UserResponse(UserBase):
+    id: int
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True) # <-- Changed to Pydantic v2 syntax
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+class TokenData(BaseModel):
+    username: Optional[str] = None
     
 # --- Endpoints ---
 @app.post("/api/data/preview")
@@ -1099,3 +1248,69 @@ async def run_unit_root_test(request: UnitRootTestRequest):
         traceback.print_exc()
         print("---------- END OF SERVER-SIDE ERROR TRACEBACK (Unit Root Test) ----------")
         raise HTTPException(status_code=500, detail=f"Unit Root Test failed: {str(e)}")
+
+
+
+
+@app.post("/api/data/export")
+async def export_data(request: ExportRequest):
+    df = get_dataframe_by_id(request.data_id)
+    output = io.BytesIO()
+    file_name = request.file_name if request.file_name else f"econometrix_export_{request.data_id}"
+
+    if request.format == "csv":
+        df.to_csv(output, index=False, encoding="utf-8")
+        media_type = "text/csv"
+        file_extension = "csv"
+    elif request.format == "excel":
+        df.to_excel(output, index=False, engine="xlsxwriter")
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        file_extension = "xlsx"
+    elif request.format == "json":
+        df.to_json(output, orient="records", indent=2)
+        media_type = "application/json"
+        file_extension = "json"
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported export format. Choose 'csv', 'excel', or 'json'.")
+
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type=media_type,
+        headers={"Content-Disposition": f"attachment; filename={file_name}.{file_extension}"}
+    )
+    
+# --- User Registration Endpoint ---
+@app.post("/api/users/register", response_model=UserResponse)
+async def register_user(user: UserCreate, db: SessionLocal = Depends(get_db)):
+    db_user = get_user(db, username=user.username)
+    if db_user:
+        raise HTTPException(status_code=400, detail="Username already registered")
+    
+    hashed_password = hash_password(user.password)
+    new_user = User(username=user.username, hashed_password=hashed_password)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
+
+# --- User Login / Token Endpoint ---
+@app.post("/api/token", response_model=Token)
+async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: SessionLocal = Depends(get_db)):
+    user = authenticate_user(db, form_data.username, form_data.password)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user.username}, expires_delta=access_token_expires
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
+# --- Protected Endpoint Example (for testing) ---
+@app.get("/api/users/me", response_model=UserResponse)
+async def read_users_me(current_user: User = Depends(get_current_user)):
+    return current_user
